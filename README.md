@@ -15,20 +15,28 @@ Offline-first church presentation Progressive Web App (PWA) for **Windows**, **m
 - **100% Offline Local Storage**: Powered by IndexedDB (`Dexie.js`) + Origin Private File System (OPFS) for large MP4/WebM videos, plus self-hosted fonts (`Inter`, `Montserrat`, `Merriweather`, `Oswald`).
 - **Portable Service Bundles (`.dullpresenter.zip`)**: One-click Export/Import of a service playlist with all songs, notice decks, themes, and media files (stored uncompressed at ZIP level 0 for fast packaging + automatic content-hash deduplication on import).
 
-## Running on Windows (Standalone Desktop App)
+## Standalone Desktop Installers (Windows & macOS)
 
-Pre-built Windows executables live in `release/`:
+Every push to `main` automatically builds and publishes Windows and macOS desktop installers to **GitHub Releases**:
 
-- **Instant Launch (Recommended)**: `release/win-unpacked/DullPresenter.exe`
-- **Single-File Portable `.exe`** (copy to any Windows PC or USB drive): `release/DullPresenter-Portable-1.0.0.exe`
+- **Windows (`x64`)**:
+  - `DullPresenter-Setup-<version>.exe` (Standard Windows installer)
+  - `DullPresenter-Portable-<version>.exe` (Single-file portable `.exe`)
+- **macOS (Apple Silicon `arm64` & Intel `x64`)**:
+  - `DullPresenter-<version>-mac-arm64.dmg` / `.zip`
+  - `DullPresenter-<version>-mac-x64.dmg` / `.zip`
 
-To rebuild the Windows executables after code changes:
+To build desktop executables locally into `release/`:
 
 ```bash
+# On Windows:
 npm run dist:win
+
+# On macOS:
+npm run dist:mac
 ```
 
-*(Running as the Windows desktop app uses Electron's native OS monitor detection, frameless fullscreen projector windows, and automatic video audio unlock—no dev server or terminal required.)*
+*(Running as the desktop app uses Electron's native OS monitor detection, frameless fullscreen projector windows, NDI output via installed NDI 5/6 Runtime, and automatic video audio unlock—no dev server or terminal required.)*
 
 ## Running as a Web App / PWA (Googlebook OS, macOS, Windows Browser)
 

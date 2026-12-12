@@ -13,11 +13,13 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "desktop": "npm run build && electron .",
-    "dist:win": "npm run build && electron-builder --win"
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:mac": "npm run build && electron-builder --mac"
   },
   "build": {
     "appId": "org.dullpresenter.app",
     "productName": "DullPresenter",
+    "npmRebuild": false,
     "directories": {
       "output": "release"
     },
@@ -27,13 +29,20 @@
       "package.json"
     ],
     "asarUnpack": [
-      "node_modules/koffi/**/*"
+      "node_modules/koffi/**/*",
+      "node_modules/@koromix/**/*"
     ],
     "win": {
       "icon": "public/icon.ico",
       "target": [
         {
           "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
           "arch": [
             "x64"
           ]
@@ -46,8 +55,38 @@
         }
       ]
     },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "DullPresenter-Setup-${version}.exe"
+    },
     "portable": {
       "artifactName": "DullPresenter-Portable-${version}.exe"
+    },
+    "mac": {
+      "icon": "public/icon-512.png",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "DullPresenter-${version}-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "artifactName": "DullPresenter-${version}-mac-${arch}.${ext}"
     }
   },
   "dependencies": {

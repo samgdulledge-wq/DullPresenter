@@ -26,7 +26,29 @@ function compareSemver(aRaw, bRaw) {
   return 0;
 }
 
-function normalizeFeedResponse(data) {
+function selectPlatformAsset(assets, platform = process.platform, arch = process.arch) {
+  const namedAssets = assets.filter((a) => a && typeof a.name === 'string' && a.browser_download_url);
+  if (namedAssets.length === 0) return null;
+
+  if (platform === 'darwin') {
+    const archToken = arch === 'arm64' ? 'arm64' : 'x64';
+    return (
+      namedAssets.find((a) => a.name.toLowerCase().includes(archToken) && a.name.toLowerCase().endsWith('.dmg')) ||
+      namedAssets.find((a) => a.name.toLowerCase().endsWith('.dmg')) ||
+      namedAssets.find((a) => a.name.toLowerCase().includes(archToken) && a.name.toLowerCase().endsWith('.zip')) ||
+      namedAssets.find((a) => a.name.toLowerCase().includes('mac') && a.name.toLowerCase().endsWith('.zip')) ||
+      null
+    );
+  }
+
+  return (
+    namedAssets.find(
+      (a) => a.name.toLowerCase().endsWith('.exe') || a.name.toLowerCase().endsWith('.msi'),
+    ) || null
+  );
+}
+
+function normalizeFeedResponse(data, platform = process.platform, arch = process.arch) {
   // Supports GitHub Releases API (/repos/:owner/:repo/releases/latest)
   // as well as simple custom JSON manifests ({ version, notes, downloadUrl })
   const latestVersion = data.version || data.tag_name || data.name || null;
@@ -34,13 +56,9 @@ function normalizeFeedResponse(data) {
 
   let downloadUrl = data.downloadUrl || data.html_url || null;
   if (!data.downloadUrl && Array.isArray(data.assets) && data.assets.length > 0) {
-    const winAsset = data.assets.find(
-      (a) =>
-        typeof a.name === 'string' &&
-        (a.name.toLowerCase().endsWith('.exe') || a.name.toLowerCase().endsWith('.msi')),
-    );
-    if (winAsset?.browser_download_url) {
-      downloadUrl = winAsset.browser_download_url;
+    const matchedAsset = selectPlatformAsset(data.assets, platform, arch);
+    if (matchedAsset?.browser_download_url) {
+      downloadUrl = matchedAsset.browser_download_url;
     }
   }
 

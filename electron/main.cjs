@@ -438,7 +438,17 @@ if (!gotLock) {
   });
 
   app.whenReady().then(async () => {
-    Menu.setApplicationMenu(null);
+    if (process.platform === 'darwin') {
+      Menu.setApplicationMenu(
+        Menu.buildFromTemplate([
+          { role: 'appMenu' },
+          { role: 'editMenu' },
+          { role: 'windowMenu' },
+        ]),
+      );
+    } else {
+      Menu.setApplicationMenu(null);
+    }
 
     // Purge any stale Service Worker / HTTP caches from prior builds while keeping IndexedDB & OPFS media intact
     try {
@@ -512,20 +522,31 @@ if (!gotLock) {
 
     createMainWindow();
 
-    app.on('activate', () => {
+    app.on('activate', async () => {
       if (BrowserWindow.getAllWindows().length === 0) {
+        if (!process.env.DULLPRESENTER_DEV_URL && !staticServer) {
+          await startStaticServer();
+        }
         createMainWindow();
       }
     });
   });
 
-  app.on('window-all-closed', () => {
+  app.on('before-quit', () => {
     stopAllNdiChannels();
     if (staticServer) {
       staticServer.close();
       staticServer = null;
     }
+  });
+
+  app.on('window-all-closed', () => {
+    stopAllNdiChannels();
     if (process.platform !== 'darwin') {
+      if (staticServer) {
+        staticServer.close();
+        staticServer = null;
+      }
       app.quit();
     }
   });

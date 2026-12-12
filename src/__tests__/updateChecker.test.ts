@@ -30,10 +30,33 @@ describe('updateChecker semver & release manifest parsing', () => {
       ],
     };
 
-    const parsed = parseReleaseManifest(ghRelease);
+    const parsed = parseReleaseManifest(ghRelease, 'win32');
     expect(parsed.latestVersion).toBe('1.2.0');
     expect(parsed.releaseNotes).toContain('NDI Alpha');
     expect(parsed.downloadUrl).toContain('DullPresenter-Portable-1.2.0.exe');
+  });
+
+  it('extracts macOS .dmg asset URL when running on macOS', () => {
+    const ghRelease = {
+      tag_name: 'v1.2.0',
+      body: 'Cross-platform Windows and macOS build.',
+      html_url: 'https://github.com/example/dullpresenter/releases/tag/v1.2.0',
+      assets: [
+        {
+          name: 'DullPresenter-Portable-1.2.0.exe',
+          browser_download_url:
+            'https://github.com/example/dullpresenter/releases/download/v1.2.0/DullPresenter-Portable-1.2.0.exe',
+        },
+        {
+          name: 'DullPresenter-1.2.0-mac-arm64.dmg',
+          browser_download_url:
+            'https://github.com/example/dullpresenter/releases/download/v1.2.0/DullPresenter-1.2.0-mac-arm64.dmg',
+        },
+      ],
+    };
+
+    const parsedMac = parseReleaseManifest(ghRelease, 'darwin');
+    expect(parsedMac.downloadUrl).toContain('DullPresenter-1.2.0-mac-arm64.dmg');
   });
 
   it('parses simple custom JSON update manifests', () => {

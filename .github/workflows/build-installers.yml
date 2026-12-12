@@ -1,0 +1,125 @@
+name: Build Windows & macOS Installers
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Build Windows (.exe)
+    runs-on: windows-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build web app & Windows Electron installers
+        run: npm run build && npx electron-builder --win --publish never
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: |
+            release/*.exe
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS (.dmg & .zip)
+    runs-on: macos-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies (including Intel x64 FFI prebuild)
+        run: |
+          npm install --no-audit --no-fund
+          KOFFI_VER=$(node -p "require('./node_modules/koffi/package.json').version")
+          npm install --no-save --force "@koromix/koffi-darwin-x64@${KOFFI_VER}"
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build web app & macOS Electron installers (Apple Silicon + Intel)
+        run: npm run build && npx electron-builder --mac --publish never
+
+      - name: Upload macOS installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-installers
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish Installers to GitHub Releases
+    needs:
+      - build-windows
+      - build-macos
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built installers
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh artifacts/
+
+      - name: Create or update GitHub Release
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}"
+          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          NOTES="Automated Windows (.exe) and macOS (.dmg / .zip for Apple Silicon & Intel) installers built from commit ${SHORT_SHA}."
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -fa "${TAG}" -m "DullPresenter ${TAG} (${SHORT_SHA})"
+          git push origin "refs/tags/${TAG}" --force
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" artifacts/* --clobber
+            gh release edit "${TAG}" --title "DullPresenter ${TAG}" --notes "${NOTES}" --latest
+          else
+            gh release create "${TAG}" artifacts/* \
+              --target "${GITHUB_SHA}" \
+              --title "DullPresenter ${TAG}" \
+              --notes "${NOTES}" \
+              --latest
+          fi

@@ -52,7 +52,18 @@ export function compareSemver(aRaw: string, bRaw: string): number {
   return 0;
 }
 
-export function parseReleaseManifest(data: Record<string, unknown>): {
+function detectClientPlatform(): 'darwin' | 'win32' {
+  if (typeof navigator !== 'undefined') {
+    const ua = `${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`.toLowerCase();
+    if (ua.includes('mac')) return 'darwin';
+  }
+  return 'win32';
+}
+
+export function parseReleaseManifest(
+  data: Record<string, unknown>,
+  platform: 'darwin' | 'win32' = detectClientPlatform(),
+): {
   latestVersion: string | null;
   releaseNotes: string;
   downloadUrl: string | null;
@@ -62,15 +73,19 @@ export function parseReleaseManifest(data: Record<string, unknown>): {
 
   let downloadUrl = (data.downloadUrl ?? data.html_url ?? null) as string | null;
   if (!data.downloadUrl && Array.isArray(data.assets)) {
-    const winAsset = data.assets.find(
-      (a: unknown) =>
+    const namedAssets = data.assets.filter(
+      (a: unknown): a is { name: string; browser_download_url?: string } =>
         typeof a === 'object' &&
         a !== null &&
-        typeof (a as { name?: string }).name === 'string' &&
-        /\.(exe|msi)$/i.test((a as { name: string }).name),
-    ) as { browser_download_url?: string } | undefined;
-    if (winAsset?.browser_download_url) {
-      downloadUrl = winAsset.browser_download_url;
+        typeof (a as { name?: unknown }).name === 'string',
+    );
+    const matchedAsset =
+      platform === 'darwin'
+        ? namedAssets.find((a) => /\.dmg$/i.test(a.name)) ??
+          namedAssets.find((a) => /mac.*\.zip$/i.test(a.name))
+        : namedAssets.find((a) => /\.(exe|msi)$/i.test(a.name));
+    if (matchedAsset?.browser_download_url) {
+      downloadUrl = matchedAsset.browser_download_url;
     }
   }
 

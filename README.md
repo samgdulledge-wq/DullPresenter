@@ -1,0 +1,68 @@
+# DullPresenter
+
+Offline-first church presentation Progressive Web App (PWA) for **Windows**, **macOS**, and **Googlebook OS**.
+
+## Features (v1)
+
+- **3 Synced Displays** via zero-latency `BroadcastChannel` (`dullpresenter-sync`):
+  - **Operator Console (`/`)**: Library (Songs, Notice Decks, Videos), drag-and-drop Service Playlist, color-coded ProPresenter-style slide grid, bottom Media Bin, live Audience & Stage monitors, and independent Clear Layer controls (`F1`–`F4`).
+  - **Audience Projector Output (`/?view=audience`)**: 1920×1080 virtual stage with double-buffered A/B crossfades, looping muted motion/image backgrounds, lyrics & notice slides, and foreground video playback with audio.
+  - **Stage Display (`/?view=stage`)**: High-contrast confidence monitor with live clock, countdown/elapsed timer, Current Slide, Next Slide preview, and Stage-Only Alert banner.
+- **Songs, Reflow & Arrangements**: Fast Reflow lyrics editor (`[Verse 1]`, `[Chorus]`, `[Bridge]`, blank-line slide splitting), reusable arrangements, and live visual Lyric Theme Designer.
+- **Notice Decks & Visual Editor**: Bulk import Canva/PowerPoint PNG/JPG/WebP slides **plus** a built-in 1920×1080 drag/resize/snap visual slide editor with Undo/Redo and configurable Auto-Loop timer.
+- **NDI Network Screens (Windows Desktop)**: Click **NDI** in the top bar to broadcast `DullPresenter - Audience` (1080p/720p, 30/60fps, optional **Alpha Key/Fill** for transparent lower-third lyrics!) and/or `DullPresenter - Stage` over your LAN using installed NDI 5/6 Runtime (`Processing.NDI.Lib.x64.dll`). Ideal for instant testing in **NDI Studio Monitor** or OBS without needing a second physical screen.
+- **Software Updates Button**: Click **Updates** in the top bar to check for newer releases (supports GitHub Releases API or a custom JSON manifest URL in desktop mode, plus offline Service Worker updates in PWA mode).
+- **100% Offline Local Storage**: Powered by IndexedDB (`Dexie.js`) + Origin Private File System (OPFS) for large MP4/WebM videos, plus self-hosted fonts (`Inter`, `Montserrat`, `Merriweather`, `Oswald`).
+- **Portable Service Bundles (`.dullpresenter.zip`)**: One-click Export/Import of a service playlist with all songs, notice decks, themes, and media files (stored uncompressed at ZIP level 0 for fast packaging + automatic content-hash deduplication on import).
+
+## Running on Windows (Standalone Desktop App)
+
+Pre-built Windows executables live in `release/`:
+
+- **Instant Launch (Recommended)**: `release/win-unpacked/DullPresenter.exe`
+- **Single-File Portable `.exe`** (copy to any Windows PC or USB drive): `release/DullPresenter-Portable-1.0.0.exe`
+
+To rebuild the Windows executables after code changes:
+
+```bash
+npm run dist:win
+```
+
+*(Running as the Windows desktop app uses Electron's native OS monitor detection, frameless fullscreen projector windows, and automatic video audio unlock—no dev server or terminal required.)*
+
+## Running as a Web App / PWA (Googlebook OS, macOS, Windows Browser)
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173/` in Chrome or Edge on **Windows**, **macOS**, or **Googlebook OS**.
+
+### Installing as an Offline Desktop App (PWA)
+1. Build and serve over HTTPS or localhost (`npm run build && npm run preview`).
+2. Click the browser's **Install App** icon in the address bar.
+3. On **Googlebook OS**, **Windows**, and **macOS**, DullPresenter installs to your app launcher/shelf and runs completely offline.
+
+### Multi-Screen Setup
+- Click **Audience** or **Stage** in the top bar to open dedicated output windows.
+- In **Settings (gear icon)**, click **Detect Displays** (Chrome/Edge/Googlebook OS Window Management API) to assign Audience & Stage directly to external displays—or drag each window to your projector/monitor and press **`F`** (or click **Fullscreen**).
+
+## Keyboard Shortcuts (Show Mode)
+
+| Shortcut | Action |
+| :--- | :--- |
+| `ArrowRight` / `Space` | Next live slide |
+| `ArrowLeft` | Previous live slide |
+| `F1` / `Esc` | Clear All layers to black |
+| `F2` | Clear Slide / Lyrics only (keeps background playing) |
+| `F3` | Clear Background only |
+| `F4` | Clear Foreground Video |
+| `Ctrl+K` / `Cmd+K` | Quick Jump to any song, notice deck, or video |
+
+## Scripts
+
+- `npm run dev` — Start development server
+- `npm run build` — Type-check and build production offline PWA (`dist/`)
+- `npm run preview` — Preview production PWA build locally
+- `npm test` — Run Vitest unit & integration test suite

@@ -1,0 +1,494 @@
+import { create } from 'zustand';
+import { db, ensureSeeded } from '../db/database';
+import { deleteMediaBinary, importMediaFile, requestPersistentStorage } from '../db/mediaStore';
+import { syncBus } from '../sync/broadcastSync';
+import type {
+  AppSettings,
+  LyricTheme,
+  MediaAsset,
+  MediaCategory,
+  NoticeDeck,
+  NoticeSlide,
+  PlaylistItem,
+  PlaylistItemType,
+  ServicePlaylist,
+  Song,
+  VideoEndAction,
+} from '../types/models';
+import { createId } from '../utils/hash';
+import { parseReflowLyrics } from '../utils/reflowParser';
+import { DEFAULT_APP_SETTINGS, DEFAULT_THEMES } from '../utils/seedData';
+
+export type OperatorMode = 'show' | 'reflow' | 'notice-edit' | 'themes';
+
+export interface SelectedItemRef {
+  kind: PlaylistItemType;
+  id: string;
+  playlistItemId?: string;
+}
+
+interface LibraryStore {
+  ready: boolean;
+  songs: Song[];
+  noticeDecks: NoticeDeck[];
+  playlists: ServicePlaylist[];
+  themes: LyricTheme[];
+  mediaAssets: MediaAsset[];
+  settings: AppSettings;
+
+  activeMode: OperatorMode;
+  activePlaylistId: string | null;
+  selectedItem: SelectedItemRef | null;
+  editingNoticeSlideId: string | null;
+
+  initialize: () => Promise<void>;
+  reloadAll: () => Promise<void>;
+
+  setActiveMode: (mode: OperatorMode) => void;
+  setActivePlaylistId: (id: string | null) => void;
+  setSelectedItem: (item: SelectedItemRef | null) => void;
+  setEditingNoticeSlideId: (slideId: string | null) => void;
+
+  // Songs
+  createSong: (title: string, rawLyrics?: string, artist?: string) => Promise<Song>;
+  saveSong: (song: Song) => Promise<void>;
+  deleteSong: (id: string) => Promise<void>;
+
+  // Notice Decks
+  createNoticeDeck: (title: string) => Promise<NoticeDeck>;
+  saveNoticeDeck: (deck: NoticeDeck) => Promise<void>;
+  deleteNoticeDeck: (id: string) => Promise<void>;
+  importImagesIntoNoticeDeck: (deckId: string, files: File[]) => Promise<NoticeSlide[]>;
+
+  // Playlists
+  createPlaylist: (title: string, serviceDate?: string) => Promise<ServicePlaylist>;
+  savePlaylist: (playlist: ServicePlaylist) => Promise<void>;
+  deletePlaylist: (id: string) => Promise<void>;
+  addItemToPlaylist: (
+    playlistId: string,
+    type: PlaylistItemType,
+    refId: string,
+    extras?: Partial<PlaylistItem>,
+  ) => Promise<void>;
+  removeItemFromPlaylist: (playlistId: string, playlistItemId: string) => Promise<void>;
+  reorderPlaylistItems: (playlistId: string, fromIndex: number, toIndex: number) => Promise<void>;
+  updatePlaylistItem: (
+    playlistId: string,
+    playlistItemId: string,
+    patch: Partial<PlaylistItem>,
+  ) => Promise<void>;
+
+  // Themes
+  createTheme: (baseTheme?: LyricTheme) => Promise<LyricTheme>;
+  saveTheme: (theme: LyricTheme) => Promise<void>;
+  deleteTheme: (id: string) => Promise<void>;
+
+  // Media
+  uploadMediaFiles: (files: File[], category: MediaCategory) => Promise<MediaAsset[]>;
+  deleteMediaAsset: (id: string) => Promise<void>;
+
+  // Settings
+  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+}
+
+export const useLibraryStore = create<LibraryStore>((set, get) => ({
+  ready: false,
+  songs: [],
+  noticeDecks: [],
+  playlists: [],
+  themes: [],
+  mediaAssets: [],
+  settings: DEFAULT_APP_SETTINGS,
+
+  activeMode: 'show',
+  activePlaylistId: null,
+  selectedItem: null,
+  editingNoticeSlideId: null,
+
+  initialize: async () => {
+    await ensureSeeded();
+    void requestPersistentStorage();
+    await get().reloadAll();
+    const state = get();
+    if (!state.activePlaylistId && state.playlists.length > 0) {
+      const firstPlaylist = state.playlists[0];
+      const firstItem = firstPlaylist.items[0];
+      set({
+        activePlaylistId: firstPlaylist.id,
+        selectedItem: firstItem
+          ? { kind: firstItem.type, id: firstItem.refId, playlistItemId: firstItem.id }
+          : state.songs[0]
+            ? { kind: 'song', id: state.songs[0].id }
+            : null,
+      });
+    } else if (!state.selectedItem && state.songs.length > 0) {
+      set({ selectedItem: { kind: 'song', id: state.songs[0].id } });
+    }
+    set({ ready: true });
+  },
+
+  reloadAll: async () => {
+    const [songs, noticeDecks, playlists, themes, mediaAssets, settings] = await Promise.all([
+      db.songs.orderBy('title').toArray(),
+      db.noticeDecks.orderBy('updatedAt').reverse().toArray(),
+      db.playlists.orderBy('updatedAt').reverse().toArray(),
+      db.themes.toArray(),
+      db.mediaAssets.orderBy('createdAt').reverse().toArray(),
+      db.settings.get('app-settings'),
+    ]);
+
+    set({
+      songs,
+      noticeDecks,
+      playlists,
+      themes: themes.length > 0 ? themes : DEFAULT_THEMES,
+      mediaAssets,
+      settings: settings ?? DEFAULT_APP_SETTINGS,
+    });
+  },
+
+  setActiveMode: (mode) => set({ activeMode: mode }),
+  setActivePlaylistId: (id) => set({ activePlaylistId: id }),
+  setSelectedItem: (item) => {
+    set({ selectedItem: item });
+    if (item?.kind === 'notice-deck') {
+      const deck = get().noticeDecks.find((d) => d.id === item.id);
+      if (deck && deck.slides[0]) {
+        set({ editingNoticeSlideId: deck.slides[0].id });
+      }
+    }
+  },
+  setEditingNoticeSlideId: (slideId) => set({ editingNoticeSlideId: slideId }),
+
+  createSong: async (title, rawLyrics, artist) => {
+    const now = Date.now();
+    const sections = parseReflowLyrics(
+      rawLyrics?.trim() || '[Verse 1]\nEnter first verse lyrics here\n\n[Chorus]\nEnter chorus lyrics here',
+    );
+    const arrId = createId('arr');
+    const song: Song = {
+      id: createId('song'),
+      title: title.trim() || 'Untitled Song',
+      artist: artist?.trim() || undefined,
+      defaultThemeId: get().settings.defaultThemeId || get().themes[0]?.id || 'theme_classic_center',
+      defaultBackgroundId: 'preset:midnight-worship',
+      sections,
+      arrangements: [
+        {
+          id: arrId,
+          name: 'Master',
+          sectionIds: sections.map((s) => s.id),
+        },
+      ],
+      activeArrangementId: arrId,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.songs.put(song);
+    await get().reloadAll();
+    set({ selectedItem: { kind: 'song', id: song.id } });
+    return song;
+  },
+
+  saveSong: async (song) => {
+    const updated: Song = { ...song, updatedAt: Date.now() };
+    await db.songs.put(updated);
+    set((s) => ({
+      songs: s.songs
+        .map((existing) => (existing.id === updated.id ? updated : existing))
+        .sort((a, b) => a.title.localeCompare(b.title)),
+    }));
+  },
+
+  deleteSong: async (id) => {
+    await db.songs.delete(id);
+    // Clean dangling playlist references
+    const playlists = get().playlists;
+    for (const pl of playlists) {
+      if (pl.items.some((i) => i.type === 'song' && i.refId === id)) {
+        const cleaned = {
+          ...pl,
+          items: pl.items.filter((i) => !(i.type === 'song' && i.refId === id)),
+          updatedAt: Date.now(),
+        };
+        await db.playlists.put(cleaned);
+      }
+    }
+    await get().reloadAll();
+    if (get().selectedItem?.kind === 'song' && get().selectedItem?.id === id) {
+      const fallback = get().songs[0];
+      set({ selectedItem: fallback ? { kind: 'song', id: fallback.id } : null });
+    }
+  },
+
+  createNoticeDeck: async (title) => {
+    const now = Date.now();
+    const slideId = createId('nsld');
+    const deck: NoticeDeck = {
+      id: createId('deck'),
+      title: title.trim() || 'New Notice Deck',
+      loopEnabled: true,
+      loopIntervalSeconds: 8,
+      slides: [
+        {
+          id: slideId,
+          name: 'Slide 1',
+          background: {
+            type: 'gradient',
+            value: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #172554 100%)',
+          },
+          elements: [
+            {
+              id: createId('el'),
+              type: 'text',
+              x: 220,
+              y: 360,
+              width: 1480,
+              height: 160,
+              opacity: 1,
+              text: title.trim() || 'Church Announcement',
+              fontFamily: 'Montserrat',
+              fontSize: 92,
+              fontWeight: 800,
+              color: '#ffffff',
+              textAlign: 'center',
+              verticalAlign: 'middle',
+              lineHeight: 1.15,
+              shadowEnabled: true,
+            },
+            {
+              id: createId('el'),
+              type: 'text',
+              x: 300,
+              y: 550,
+              width: 1320,
+              height: 140,
+              opacity: 0.9,
+              text: 'Double-click or use the Visual Editor to customize this notice slide.',
+              fontFamily: 'Inter',
+              fontSize: 44,
+              fontWeight: 400,
+              color: '#e4e4e7',
+              textAlign: 'center',
+              verticalAlign: 'middle',
+              lineHeight: 1.35,
+            },
+          ],
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.noticeDecks.put(deck);
+    await get().reloadAll();
+    set({
+      selectedItem: { kind: 'notice-deck', id: deck.id },
+      editingNoticeSlideId: slideId,
+    });
+    return deck;
+  },
+
+  saveNoticeDeck: async (deck) => {
+    const updated: NoticeDeck = { ...deck, updatedAt: Date.now() };
+    await db.noticeDecks.put(updated);
+    set((s) => ({
+      noticeDecks: s.noticeDecks.map((d) => (d.id === updated.id ? updated : d)),
+    }));
+  },
+
+  deleteNoticeDeck: async (id) => {
+    await db.noticeDecks.delete(id);
+    for (const pl of get().playlists) {
+      if (pl.items.some((i) => i.type === 'notice-deck' && i.refId === id)) {
+        await db.playlists.put({
+          ...pl,
+          items: pl.items.filter((i) => !(i.type === 'notice-deck' && i.refId === id)),
+          updatedAt: Date.now(),
+        });
+      }
+    }
+    await get().reloadAll();
+    if (get().selectedItem?.kind === 'notice-deck' && get().selectedItem?.id === id) {
+      set({ selectedItem: null, editingNoticeSlideId: null });
+    }
+  },
+
+  importImagesIntoNoticeDeck: async (deckId, files) => {
+    const deck = get().noticeDecks.find((d) => d.id === deckId);
+    if (!deck) return [];
+    const imageFiles = files.filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(f.name));
+    const createdSlides: NoticeSlide[] = [];
+
+    for (const file of imageFiles) {
+      const { asset } = await importMediaFile(file, file.name, 'graphic');
+      createdSlides.push({
+        id: createId('nsld'),
+        name: asset.name,
+        background: {
+          type: 'color',
+          value: '#000000',
+        },
+        elements: [
+          {
+            id: createId('el'),
+            type: 'image',
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+            opacity: 1,
+            mediaId: asset.id,
+            objectFit: 'contain',
+          },
+        ],
+      });
+    }
+
+    if (createdSlides.length > 0) {
+      const updatedDeck: NoticeDeck = {
+        ...deck,
+        slides: [...deck.slides, ...createdSlides],
+        updatedAt: Date.now(),
+      };
+      await db.noticeDecks.put(updatedDeck);
+      await get().reloadAll();
+      set({ editingNoticeSlideId: createdSlides[0].id });
+      syncBus.post({ type: 'MEDIA_UPDATED' });
+    }
+
+    return createdSlides;
+  },
+
+  createPlaylist: async (title, serviceDate) => {
+    const now = Date.now();
+    const playlist: ServicePlaylist = {
+      id: createId('pl'),
+      title: title.trim() || 'New Service',
+      serviceDate: serviceDate || new Date().toISOString().slice(0, 10),
+      items: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.playlists.put(playlist);
+    await get().reloadAll();
+    set({ activePlaylistId: playlist.id });
+    return playlist;
+  },
+
+  savePlaylist: async (playlist) => {
+    const updated: ServicePlaylist = { ...playlist, updatedAt: Date.now() };
+    await db.playlists.put(updated);
+    set((s) => ({
+      playlists: s.playlists.map((p) => (p.id === updated.id ? updated : p)),
+    }));
+  },
+
+  deletePlaylist: async (id) => {
+    await db.playlists.delete(id);
+    await get().reloadAll();
+    if (get().activePlaylistId === id) {
+      set({ activePlaylistId: get().playlists[0]?.id ?? null });
+    }
+  },
+
+  addItemToPlaylist: async (playlistId, type, refId, extras) => {
+    const pl = get().playlists.find((p) => p.id === playlistId);
+    if (!pl) return;
+    const newItem: PlaylistItem = {
+      id: createId('pli'),
+      type,
+      refId,
+      videoEndAction: type === 'video' ? ('clear-to-black' as VideoEndAction) : undefined,
+      ...extras,
+    };
+    await get().savePlaylist({ ...pl, items: [...pl.items, newItem] });
+  },
+
+  removeItemFromPlaylist: async (playlistId, playlistItemId) => {
+    const pl = get().playlists.find((p) => p.id === playlistId);
+    if (!pl) return;
+    await get().savePlaylist({
+      ...pl,
+      items: pl.items.filter((i) => i.id !== playlistItemId),
+    });
+  },
+
+  reorderPlaylistItems: async (playlistId, fromIndex, toIndex) => {
+    const pl = get().playlists.find((p) => p.id === playlistId);
+    if (!pl || fromIndex === toIndex) return;
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= pl.items.length || toIndex >= pl.items.length) {
+      return;
+    }
+    const items = [...pl.items];
+    const [moved] = items.splice(fromIndex, 1);
+    items.splice(toIndex, 0, moved);
+    await get().savePlaylist({ ...pl, items });
+  },
+
+  updatePlaylistItem: async (playlistId, playlistItemId, patch) => {
+    const pl = get().playlists.find((p) => p.id === playlistId);
+    if (!pl) return;
+    await get().savePlaylist({
+      ...pl,
+      items: pl.items.map((i) => (i.id === playlistItemId ? { ...i, ...patch } : i)),
+    });
+  },
+
+  createTheme: async (baseTheme) => {
+    const template = baseTheme ?? get().themes[0] ?? DEFAULT_THEMES[0];
+    const theme: LyricTheme = {
+      ...template,
+      id: createId('theme'),
+      name: `${template.name} Copy`,
+      updatedAt: Date.now(),
+    };
+    await db.themes.put(theme);
+    await get().reloadAll();
+    return theme;
+  },
+
+  saveTheme: async (theme) => {
+    const updated: LyricTheme = { ...theme, updatedAt: Date.now() };
+    await db.themes.put(updated);
+    set((s) => ({
+      themes: s.themes.map((t) => (t.id === updated.id ? updated : t)),
+    }));
+  },
+
+  deleteTheme: async (id) => {
+    if (get().themes.length <= 1) return;
+    await db.themes.delete(id);
+    await get().reloadAll();
+  },
+
+  uploadMediaFiles: async (files, category) => {
+    const uploaded: MediaAsset[] = [];
+    for (const file of files) {
+      let resolvedCategory = category;
+      // Smart category refinement when uploading to background bin
+      if (category === 'background-video' && file.type.startsWith('image/')) {
+        resolvedCategory = 'background-image';
+      } else if (category === 'background-image' && file.type.startsWith('video/')) {
+        resolvedCategory = 'background-video';
+      }
+      const { asset } = await importMediaFile(file, file.name, resolvedCategory);
+      uploaded.push(asset);
+    }
+    await get().reloadAll();
+    syncBus.post({ type: 'MEDIA_UPDATED' });
+    return uploaded;
+  },
+
+  deleteMediaAsset: async (id) => {
+    await deleteMediaBinary(id);
+    await db.mediaAssets.delete(id);
+    await get().reloadAll();
+    syncBus.post({ type: 'MEDIA_UPDATED' });
+  },
+
+  updateSettings: async (patch) => {
+    const updated: AppSettings = { ...get().settings, ...patch, id: 'app-settings' };
+    await db.settings.put(updated);
+    set({ settings: updated });
+  },
+}));

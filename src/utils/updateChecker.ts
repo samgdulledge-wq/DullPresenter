@@ -1,0 +1,169 @@
+export const APP_VERSION = '1.0.0';
+
+export type UpdateCheckStatus =
+  | 'idle'
+  | 'checking'
+  | 'up-to-date'
+  | 'update-available'
+  | 'pwa-update-ready'
+  | 'not-configured'
+  | 'error';
+
+export interface UpdateCheckResult {
+  status: UpdateCheckStatus;
+  currentVersion: string;
+  latestVersion: string | null;
+  releaseNotes: string;
+  downloadUrl: string | null;
+  message: string;
+  checkedAt: number;
+}
+
+export function parseSemver(raw: string | null | undefined): {
+  major: number;
+  minor: number;
+  patch: number;
+  prerelease: string | null;
+} | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().replace(/^v/i, '');
+  const match = cleaned.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
+  if (!match) return null;
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] ?? null,
+  };
+}
+
+export function compareSemver(aRaw: string, bRaw: string): number {
+  const a = parseSemver(aRaw);
+  const b = parseSemver(bRaw);
+  if (!a || !b) return 0;
+  if (a.major !== b.major) return a.major > b.major ? 1 : -1;
+  if (a.minor !== b.minor) return a.minor > b.minor ? 1 : -1;
+  if (a.patch !== b.patch) return a.patch > b.patch ? 1 : -1;
+  if (a.prerelease && !b.prerelease) return -1;
+  if (!a.prerelease && b.prerelease) return 1;
+  if (a.prerelease && b.prerelease) {
+    return a.prerelease.localeCompare(b.prerelease);
+  }
+  return 0;
+}
+
+export function parseReleaseManifest(data: Record<string, unknown>): {
+  latestVersion: string | null;
+  releaseNotes: string;
+  downloadUrl: string | null;
+} {
+  const rawVer = (data.version ?? data.tag_name ?? data.name) as string | undefined;
+  const releaseNotes = String(data.notes ?? data.body ?? '');
+
+  let downloadUrl = (data.downloadUrl ?? data.html_url ?? null) as string | null;
+  if (!data.downloadUrl && Array.isArray(data.assets)) {
+    const winAsset = data.assets.find(
+      (a: unknown) =>
+        typeof a === 'object' &&
+        a !== null &&
+        typeof (a as { name?: string }).name === 'string' &&
+        /\.(exe|msi)$/i.test((a as { name: string }).name),
+    ) as { browser_download_url?: string } | undefined;
+    if (winAsset?.browser_download_url) {
+      downloadUrl = winAsset.browser_download_url;
+    }
+  }
+
+  return {
+    latestVersion: rawVer ? rawVer.trim().replace(/^v/i, '') : null,
+    releaseNotes,
+    downloadUrl,
+  };
+}
+
+export async function checkForAppUpdates(feedUrl?: string): Promise<UpdateCheckResult> {
+  const checkedAt = Date.now();
+
+  // Desktop (Electron) uses main-process fetch with zero CORS restrictions
+  if (typeof window !== 'undefined' && window.electronAPI?.checkForUpdates) {
+    return window.electronAPI.checkForUpdates(feedUrl);
+  }
+
+  // Web / PWA: check Service Worker registration first
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.update();
+        if (reg.waiting || reg.installing) {
+          return {
+            status: 'pwa-update-ready',
+            currentVersion: APP_VERSION,
+            latestVersion: null,
+            releaseNotes: 'A new offline web build of DullPresenter has been downloaded.',
+            downloadUrl: null,
+            message: 'A new PWA version is ready — reload to apply the update.',
+            checkedAt,
+          };
+        }
+      }
+    } catch {
+      // Ignore SW check error in dev/offline
+    }
+  }
+
+  const trimmed = (feedUrl ?? '').trim();
+  if (!trimmed) {
+    return {
+      status: 'not-configured',
+      currentVersion: APP_VERSION,
+      latestVersion: null,
+      releaseNotes: '',
+      downloadUrl: null,
+      message: `Running DullPresenter v${APP_VERSION}. Configure a GitHub Releases API or JSON manifest URL in Settings to check for remote updates.`,
+      checkedAt,
+    };
+  }
+
+  try {
+    const res = await fetch(trimmed, {
+      headers: { Accept: 'application/vnd.github+json, application/json' },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as Record<string, unknown>;
+    const parsed = parseReleaseManifest(data);
+    if (!parsed.latestVersion) {
+      throw new Error('Update JSON missing "version" or "tag_name".');
+    }
+    if (compareSemver(parsed.latestVersion, APP_VERSION) > 0) {
+      return {
+        status: 'update-available',
+        currentVersion: APP_VERSION,
+        latestVersion: parsed.latestVersion,
+        releaseNotes: parsed.releaseNotes,
+        downloadUrl: parsed.downloadUrl,
+        message: `DullPresenter v${parsed.latestVersion} is available (current: v${APP_VERSION}).`,
+        checkedAt,
+      };
+    }
+    return {
+      status: 'up-to-date',
+      currentVersion: APP_VERSION,
+      latestVersion: parsed.latestVersion,
+      releaseNotes: parsed.releaseNotes,
+      downloadUrl: parsed.downloadUrl,
+      message: `You're up to date on DullPresenter v${APP_VERSION}.`,
+      checkedAt,
+    };
+  } catch (err) {
+    return {
+      status: 'error',
+      currentVersion: APP_VERSION,
+      latestVersion: null,
+      releaseNotes: '',
+      downloadUrl: null,
+      message: `Could not reach update server (${(err as Error).message}). Running locally on v${APP_VERSION}.`,
+      checkedAt,
+    };
+  }
+}

@@ -75,7 +75,15 @@ jobs:
       - name: Build web app & macOS Electron installers (Apple Silicon + Intel)
         run: |
           npm run build
-          if [ -n "${CSC_LINK}" ]; then
+          # GitHub Actions sets unset secrets to "" (empty string), which electron-builder
+          # treats as a relative cert path (resolving to the repo directory). Unset empty vars.
+          if [ -z "${CSC_LINK:-}" ]; then unset CSC_LINK; fi
+          if [ -z "${CSC_KEY_PASSWORD:-}" ]; then unset CSC_KEY_PASSWORD; fi
+          if [ -z "${APPLE_ID:-}" ]; then unset APPLE_ID; fi
+          if [ -z "${APPLE_APP_SPECIFIC_PASSWORD:-}" ]; then unset APPLE_APP_SPECIFIC_PASSWORD; fi
+          if [ -z "${APPLE_TEAM_ID:-}" ]; then unset APPLE_TEAM_ID; fi
+
+          if [ -n "${CSC_LINK:-}" ]; then
             echo "Signing macOS release with configured Apple Developer ID certificate..."
             CSC_IDENTITY_AUTO_DISCOVERY=true npx electron-builder --mac --publish never \
               -c.mac.identity="" \

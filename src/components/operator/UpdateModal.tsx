@@ -14,6 +14,7 @@ import { isDesktopApp } from '../../utils/displayManager';
 import {
   APP_VERSION,
   checkForAppUpdates,
+  DEFAULT_UPDATE_FEED_URL,
   type UpdateCheckResult,
 } from '../../utils/updateChecker';
 
@@ -37,12 +38,12 @@ export function UpdateModal({
   const settings = useLibraryStore((s) => s.settings);
   const updateSettings = useLibraryStore((s) => s.updateSettings);
 
-  const [feedUrl, setFeedUrl] = useState(settings.updateFeedUrl ?? '');
+  const [feedUrl, setFeedUrl] = useState(settings.updateFeedUrl ?? DEFAULT_UPDATE_FEED_URL);
   const [showFeedConfig, setShowFeedConfig] = useState(false);
   const [appVersion, setAppVersion] = useState(APP_VERSION);
 
   useEffect(() => {
-    setFeedUrl(settings.updateFeedUrl ?? '');
+    setFeedUrl(settings.updateFeedUrl ?? DEFAULT_UPDATE_FEED_URL);
   }, [settings.updateFeedUrl]);
 
   useEffect(() => {

@@ -49,7 +49,11 @@ jobs:
     name: Build macOS (.dmg & .zip)
     runs-on: macos-latest
     env:
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -69,7 +73,33 @@ jobs:
         run: npm test
 
       - name: Build web app & macOS Electron installers (Apple Silicon + Intel)
-        run: npm run build && npx electron-builder --mac --publish never
+        run: |
+          npm run build
+          if [ -n "${CSC_LINK}" ]; then
+            echo "Signing macOS release with configured Apple Developer ID certificate..."
+            CSC_IDENTITY_AUTO_DISCOVERY=true npx electron-builder --mac --publish never \
+              -c.mac.identity="" \
+              -c.mac.hardenedRuntime=true \
+              -c.mac.timestamp=""
+          else
+            echo "Applying valid ad-hoc code signature (no Apple Developer ID secret configured)..."
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --publish never
+          fi
+
+      - name: Verify macOS app code signatures
+        run: |
+          FOUND=0
+          for app in release/mac*/DullPresenter.app; do
+            if [ -d "$app" ]; then
+              echo "Verifying $app..."
+              codesign --verify --deep --strict --verbose=2 "$app"
+              FOUND=1
+            fi
+          done
+          if [ "$FOUND" -eq 0 ]; then
+            echo "Error: No built DullPresenter.app found under release/mac*/"
+            exit 1
+          fi
 
       - name: Upload macOS installers
         uses: actions/upload-artifact@v4
@@ -106,7 +136,20 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           TAG="v${VERSION}"
           SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
-          NOTES="Automated Windows (.exe) and macOS (.dmg / .zip for Apple Silicon & Intel) installers built from commit ${SHORT_SHA}."
+
+          cat <<EOF > release-notes.md
+          Automated Windows (\`.exe\`) and macOS (\`.dmg\` / \`.zip\` for Apple Silicon \`arm64\` & Intel \`x64\`) installers built from commit \`${SHORT_SHA}\`.
+
+          ### macOS First-Time Install Note
+          Because this open-source build is ad-hoc signed (not notarized with a paid Apple Developer ID), macOS Gatekeeper may show **"DullPresenter is damaged and can't be opened"** when downloaded via a web browser. The file is **not** damaged — macOS simply quarantined the browser download:
+
+          1. Open the \`.dmg\` and drag **DullPresenter** into **Applications**.
+          2. Open **Terminal** and clear the browser quarantine attribute:
+             \`\`\`bash
+             xattr -cr /Applications/DullPresenter.app
+             \`\`\`
+          3. Launch **DullPresenter** normally from Applications.
+          EOF
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -115,11 +158,11 @@ jobs:
 
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" artifacts/* --clobber
-            gh release edit "${TAG}" --title "DullPresenter ${TAG}" --notes "${NOTES}" --latest
+            gh release edit "${TAG}" --title "DullPresenter ${TAG}" --notes-file release-notes.md --latest
           else
             gh release create "${TAG}" artifacts/* \
               --target "${GITHUB_SHA}" \
               --title "DullPresenter ${TAG}" \
-              --notes "${NOTES}" \
+              --notes-file release-notes.md \
               --latest
           fi

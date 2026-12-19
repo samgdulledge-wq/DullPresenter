@@ -1,4 +1,6 @@
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
+export const DEFAULT_UPDATE_FEED_URL =
+  'https://api.github.com/repos/samgdulledge-wq/DullPresenter/releases/latest';
 
 export type UpdateCheckStatus =
   | 'idle'
@@ -98,10 +100,11 @@ export function parseReleaseManifest(
 
 export async function checkForAppUpdates(feedUrl?: string): Promise<UpdateCheckResult> {
   const checkedAt = Date.now();
+  const effectiveFeedUrl = (feedUrl ?? DEFAULT_UPDATE_FEED_URL).trim();
 
   // Desktop (Electron) uses main-process fetch with zero CORS restrictions
   if (typeof window !== 'undefined' && window.electronAPI?.checkForUpdates) {
-    return window.electronAPI.checkForUpdates(feedUrl);
+    return window.electronAPI.checkForUpdates(effectiveFeedUrl);
   }
 
   // Web / PWA: check Service Worker registration first
@@ -127,7 +130,7 @@ export async function checkForAppUpdates(feedUrl?: string): Promise<UpdateCheckR
     }
   }
 
-  const trimmed = (feedUrl ?? '').trim();
+  const trimmed = effectiveFeedUrl;
   if (!trimmed) {
     return {
       status: 'not-configured',

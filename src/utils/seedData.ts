@@ -543,4 +543,5 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   transitionMs: 450,
   clock24h: false,
   defaultThemeId: 'theme_classic_center',
+  updateFeedUrl: 'https://api.github.com/repos/samgdulledge-wq/DullPresenter/releases/latest',
 };

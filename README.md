@@ -26,6 +26,22 @@ Every push to `main` automatically builds and publishes Windows and macOS deskto
   - `DullPresenter-<version>-mac-arm64.dmg` / `.zip`
   - `DullPresenter-<version>-mac-x64.dmg` / `.zip`
 
+### macOS First-Time Install (Fixing "DullPresenter is damaged and can't be opened")
+
+Because the free GitHub Releases macOS builds are **ad-hoc signed** rather than notarized with a paid Apple Developer Program certificate (\$99/year), modern macOS (Sonoma/Sequoia/Tahoe) Gatekeeper quarantines browser downloads and displays a misleading *"DullPresenter is damaged and can't be opened"* message.
+
+To open it cleanly:
+
+1. Download the right `.dmg` for your Mac (`arm64` for M1/M2/M3/M4 Apple Silicon, `x64` for Intel).
+2. Open the `.dmg` and drag **DullPresenter** into your **Applications** folder.
+3. Open **Terminal** and run:
+   ```bash
+   xattr -cr /Applications/DullPresenter.app
+   ```
+4. Launch **DullPresenter** from Applications normally (only needed once per downloaded version).
+
+*(Optional: If you add Apple Developer ID secrets `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID` in GitHub Repository Settings → Secrets, the Actions workflow will automatically sign and notarize macOS builds so no Terminal step is needed.)*
+
 To build desktop executables locally into `release/`:
 
 ```bash

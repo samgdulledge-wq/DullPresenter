@@ -1,7 +1,7 @@
 {
   "name": "dullpresenter",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Offline-first cross-platform church presentation app for Windows, macOS, and Googlebook OS",
   "main": "electron/main.cjs",
   "type": "module",
@@ -66,7 +66,12 @@
     "mac": {
       "icon": "public/icon-512.png",
       "category": "public.app-category.productivity",
-      "identity": null,
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "timestamp": "none",
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
       "target": [
         {
           "target": "dmg",

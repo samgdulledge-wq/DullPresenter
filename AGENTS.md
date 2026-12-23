@@ -27,8 +27,13 @@ After completing any code change:
 
 1. **Verify Tests & Build:** Run `npm test` and `npm run build` and ensure both pass with zero errors.
 2. **Bump Version (for user-facing changes):** Increment the semantic version in **both** `package.json` (`"version"`) and `src/utils/updateChecker.ts` (`APP_VERSION`) so the built-in Updates checker detects the new release.
-3. **Local Desktop Build (optional local check):** If the user wants the local `release/` executable refreshed immediately on the current machine, run `npm run dist:win` (on Windows) or `npm run dist:mac` (on macOS). Keep `release/` in `.gitignore` so >100 MB binaries never break `git push`.
-4. **Commit & Push to Trigger Cross-Platform Installables:** Commit the changes to Git and push to `origin/main` (`git push origin main`). Pushing to `main` automatically runs GitHub Actions on `windows-latest` and `macos-latest` to compile and publish:
+3. **Update the Illustrated PDF User Manual (`docs/DullPresenter-User-Manual.pdf`):** Whenever releasing a new version or adding/changing user-facing screens, buttons, settings, shortcuts, or workflows:
+   - Review and update `scripts/manual-content.cjs` (and `scripts/manual-electron-worker.cjs` / `scripts/manual-preload.cjs` if new screens, modals, or UI flows were added).
+   - Regenerate the live screenshots and PDF manual by running `npm run build` followed by `npm run docs:manual`.
+   - Visually inspect the generated `docs/DullPresenter-User-Manual.pdf` pages to verify every screenshot, caption, version badge, and page break looks clean before committing.
+4. **Local Desktop Build (optional local check):** If the user wants the local `release/` executable refreshed immediately on the current machine, run `npm run dist:win` (on Windows) or `npm run dist:mac` (on macOS). Keep `release/` in `.gitignore` so >100 MB binaries never break `git push`.
+5. **Commit & Push to Trigger Cross-Platform Installables:** Commit the changes (including the updated `docs/DullPresenter-User-Manual.pdf`) to Git and push to `origin/main` (`git push origin main`). Pushing to `main` automatically runs GitHub Actions on `windows-latest` and `macos-15` to compile and publish:
    - Windows: `DullPresenter-Portable-<version>.exe` and `DullPresenter-Setup-<version>.exe`
    - macOS: `DullPresenter-<version>-mac-arm64.dmg`, `DullPresenter-<version>-mac-x64.dmg`, and `.zip` archives
+   - Documentation: `DullPresenter-User-Manual.pdf`
    into **GitHub Releases** (`https://github.com/samgdulledge-wq/DullPresenter/releases`).

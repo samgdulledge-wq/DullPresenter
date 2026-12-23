@@ -138,6 +138,12 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - name: Include User Manual PDF in release assets
+        run: |
+          if [ -f docs/DullPresenter-User-Manual.pdf ]; then
+            cp docs/DullPresenter-User-Manual.pdf artifacts/DullPresenter-User-Manual.pdf
+          fi
+
       - name: List release assets
         run: ls -lh artifacts/
 

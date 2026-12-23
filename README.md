@@ -1,6 +1,8 @@
 # DullPresenter
 
-Offline-first church presentation Progressive Web App (PWA) for **Windows**, **macOS**, and **Googlebook OS**.
+Offline-first church presentation app for **Windows**, **macOS**, and **Googlebook OS**.
+
+> **[Download the Illustrated Setup & Operator User Manual (PDF)](docs/DullPresenter-User-Manual.pdf)** — step-by-step instructions with screenshots covering installation, multi-screen projectors, lyrics, notices, PowerPoint `.pptx` import, videos, Stage Display, NDI screens, updates, and troubleshooting.
 
 ## Features (v1.1)
 
@@ -92,3 +94,4 @@ Open `http://localhost:5173/` in Chrome or Edge on **Windows**, **macOS**, or **
 - `npm run build` — Type-check and build production offline PWA (`dist/`)
 - `npm run preview` — Preview production PWA build locally
 - `npm test` — Run Vitest unit & integration test suite
+- `npm run docs:manual` — Capture live screenshots and regenerate `docs/DullPresenter-User-Manual.pdf` (run `npm run build` first)

@@ -1,0 +1,106 @@
+const { contextBridge } = require('electron');
+const pkg = require('../package.json');
+
+const APP_VERSION = pkg.version || '1.1.0';
+const REPO_URL = 'https://github.com/samgdulledge-wq/DullPresenter';
+
+// Realistic desktop API mock used solely during offline user-manual screenshot capture
+contextBridge.exposeInMainWorld('electronAPI', {
+  isElectron: true,
+  getAppVersion: async () => APP_VERSION,
+  getPlatformInfo: async () => ({
+    platform: 'win32',
+    arch: 'x64',
+    version: APP_VERSION,
+    isPortable: false,
+    electronVersion: process.versions.electron,
+    nodeVersion: process.versions.node,
+  }),
+  getDisplays: async () => [
+    {
+      id: 1,
+      label: 'Primary Display — 1920x1080 (Operator)',
+      primary: true,
+      left: 0,
+      top: 0,
+      width: 1920,
+      height: 1080,
+    },
+    {
+      id: 2,
+      label: 'HDMI 1 — Sanctuary Projector (1920x1080)',
+      primary: false,
+      left: 1920,
+      top: 0,
+      width: 1920,
+      height: 1080,
+    },
+    {
+      id: 3,
+      label: 'HDMI 2 — Stage Confidence Monitor (1920x1080)',
+      primary: false,
+      left: 3840,
+      top: 0,
+      width: 1920,
+      height: 1080,
+    },
+  ],
+  openOutputWindow: async () => true,
+  closeOutputWindow: async () => true,
+  isFullscreen: async () => false,
+  toggleFullscreen: async () => true,
+  openExternalUrl: async () => true,
+  getNdiStatus: async () => ({
+    supported: true,
+    runtimeAvailable: true,
+    runtimeVersion: 'NDI SDK WIN64 6.1.1.0 (Processing.NDI.Lib.x64.dll)',
+    runtimeError: null,
+    channels: {
+      audience: {
+        target: 'audience',
+        active: true,
+        sourceName: 'DullPresenter - Audience',
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        alpha: true,
+        connections: 1,
+        framesSent: 4320,
+        error: null,
+      },
+      stage: {
+        target: 'stage',
+        active: false,
+        sourceName: 'DullPresenter - Stage',
+        width: 1280,
+        height: 720,
+        fps: 30,
+        alpha: false,
+        connections: 0,
+        framesSent: 0,
+        error: null,
+      },
+    },
+  }),
+  startNdiOutput: async () => ({ ok: true }),
+  stopNdiOutput: async () => ({ ok: true }),
+  checkForUpdates: async () => ({
+    status: 'up-to-date',
+    currentVersion: APP_VERSION,
+    latestVersion: APP_VERSION,
+    releaseNotes:
+      '• Linked Check for Updates directly to GitHub Releases with in-app download & install\n• Added Bug Reports (with Diagnostic ZIP & App Data) and Feature Requests\n• Added offline Microsoft PowerPoint (.pptx) import with transitions & click-step build animations',
+    downloadUrl: `${REPO_URL}/releases/download/v${APP_VERSION}/DullPresenter-Setup-${APP_VERSION}.exe`,
+    assetName: `DullPresenter-Setup-${APP_VERSION}.exe`,
+    assetSize: 139120023,
+    releasePageUrl: `${REPO_URL}/releases/tag/v${APP_VERSION}`,
+    platform: 'win32',
+    arch: 'x64',
+    message: `You're up to date on DullPresenter v${APP_VERSION}.`,
+    checkedAt: Date.now(),
+  }),
+  downloadUpdate: async () => ({ ok: true }),
+  cancelUpdateDownload: async () => ({ ok: true }),
+  installUpdate: async () => ({ ok: true }),
+  onUpdateProgress: () => () => {},
+});

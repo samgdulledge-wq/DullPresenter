@@ -2,10 +2,12 @@ import {
   Clock,
   Download,
   HardDrive,
+  Layout,
   Monitor,
   RefreshCw,
   ShieldCheck,
   Upload,
+  Volume2,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +15,12 @@ import { getStorageQuota } from '../../db/mediaStore';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { useLiveStore } from '../../store/useLiveStore';
 import { useToastStore } from '../../store/useToastStore';
+import type { StageLayoutMode } from '../../types/models';
+import {
+  listAudioOutputDevices,
+  playAudioRoutingTestChime,
+  type AudioOutputDeviceInfo,
+} from '../../utils/audioRouting';
 import {
   exportFullLibraryBackup,
   importServiceBundle,
@@ -20,6 +28,7 @@ import {
 } from '../../utils/bundle';
 import { detectConnectedScreens, type DetectedScreen } from '../../utils/displayManager';
 import { formatBytes } from '../../utils/hash';
+import { STAGE_LAYOUT_OPTIONS } from '../outputs/StageWindow';
 
 interface DisplaySettingsModalProps {
   open: boolean;
@@ -31,11 +40,18 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
   const updateSettings = useLibraryStore((s) => s.updateSettings);
   const reloadAll = useLibraryStore((s) => s.reloadAll);
   const setClock24h = useLiveStore((s) => s.setClock24h);
+  const setStageLayout = useLiveStore((s) => s.setStageLayout);
+  const setAudioOutputDeviceId = useLiveStore((s) => s.setAudioOutputDeviceId);
   const pushToast = useToastStore((s) => s.push);
 
   const [screens, setScreens] = useState<DetectedScreen[]>([]);
   const [wmSupported, setWmSupported] = useState(true);
   const [wmDenied, setWmDenied] = useState(false);
+
+  const [audioDevices, setAudioDevices] = useState<AudioOutputDeviceInfo[]>([]);
+  const [audioSinkSupported, setAudioSinkSupported] = useState(true);
+  const [testingAudio, setTestingAudio] = useState(false);
+
   const [quota, setQuota] = useState<{
     usage: number;
     quota: number;
@@ -52,13 +68,32 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
     setWmDenied(res.permissionDenied);
   };
 
+  const scanAudioDevices = async (requestLabels = false) => {
+    const res = await listAudioOutputDevices(requestLabels);
+    setAudioDevices(res.devices);
+    setAudioSinkSupported(res.supported);
+  };
+
   useEffect(() => {
     if (!open) return;
     void getStorageQuota().then(setQuota);
     void scanScreens();
+    void scanAudioDevices(false);
   }, [open]);
 
   if (!open) return null;
+
+  const handleTestAudio = async () => {
+    setTestingAudio(true);
+    try {
+      await playAudioRoutingTestChime(settings.audioOutputDeviceId);
+      pushToast('Played test chime to selected audio output', 'info', 2500);
+    } catch (err) {
+      pushToast(`Audio test failed: ${(err as Error).message}`, 'error');
+    } finally {
+      setTestingAudio(false);
+    }
+  };
 
   const handleBackup = async () => {
     setBusy(true);
@@ -79,8 +114,12 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
       const summary = await importServiceBundle(file);
       await reloadAll();
       void getStorageQuota().then(setQuota);
+      const presPart =
+        summary.presentationsImported > 0
+          ? `, ${summary.presentationsImported} presentation(s)`
+          : '';
       pushToast(
-        `Restored ${summary.playlistsImported} service(s), ${summary.songsImported} song(s), ${summary.noticeDecksImported} notice deck(s), ${summary.mediaImported} new media.`,
+        `Restored ${summary.playlistsImported} service(s), ${summary.songsImported} song(s), ${summary.noticeDecksImported} notice deck(s)${presPart}, ${summary.mediaImported} new media.`,
         'success',
         5500,
       );
@@ -105,7 +144,7 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
       >
         <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-3.5">
           <h2 className="text-sm font-bold text-zinc-100">
-            Displays, Storage &amp; Offline Backup
+            Displays, Audio Routing, Stage &amp; Backup
           </h2>
           <button
             type="button"
@@ -116,7 +155,7 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
           </button>
         </div>
 
-        <div className="max-h-[75vh] space-y-5 overflow-y-auto p-5 text-xs">
+        <div className="max-h-[78vh] space-y-4 overflow-y-auto p-5 text-xs">
           {/* Multi-Display Output Assignment */}
           <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -142,8 +181,7 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
             {!wmSupported && (
               <p className="mb-3 text-[11px] text-zinc-400">
                 This browser uses manual window placement: launch Audience/Stage, drag onto your
-                external display, and click Fullscreen. (Chrome/Edge on Windows, macOS &amp;
-                Googlebook OS support automatic multi-display targeting.)
+                external display, and click Fullscreen.
               </p>
             )}
 
@@ -185,21 +223,108 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
             </div>
           </section>
 
-          {/* Stage Clock Format */}
-          <section className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="flex items-center gap-2 font-semibold text-zinc-200">
-              <Clock className="h-4 w-4 text-sky-400" />
-              <span>Stage Display 24-Hour Clock</span>
+          {/* Video Audio Output Routing */}
+          <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold text-zinc-200">
+                <Volume2 className="h-4 w-4 text-emerald-400" />
+                <span>Video Audio Output Routing</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void scanAudioDevices(true)}
+                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] text-zinc-200 hover:bg-zinc-700"
+                >
+                  <RefreshCw className="h-3 w-3" /> Refresh
+                </button>
+                <button
+                  type="button"
+                  disabled={testingAudio}
+                  onClick={() => void handleTestAudio()}
+                  className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  <Volume2 className="h-3 w-3" />
+                  {testingAudio ? 'Playing...' : 'Test Sound'}
+                </button>
+              </div>
             </div>
-            <input
-              type="checkbox"
-              checked={settings.clock24h}
-              onChange={(e) => {
-                setClock24h(e.target.checked);
-                void updateSettings({ clock24h: e.target.checked });
-              }}
-              className="h-4 w-4 accent-amber-400"
-            />
+
+            <div className="mb-2">
+              <label className="mb-1 block text-zinc-400">
+                Audio Output Device (Sound Desk / Speakers / HDMI)
+              </label>
+              <select
+                value={settings.audioOutputDeviceId ?? ''}
+                disabled={!audioSinkSupported}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setAudioOutputDeviceId(id);
+                  void updateSettings({ audioOutputDeviceId: id || undefined });
+                }}
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-zinc-200 outline-none disabled:opacity-50"
+              >
+                <option value="">System Default Audio Output</option>
+                {audioDevices.map((d) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-[11px] text-zinc-400">
+              {audioSinkSupported
+                ? 'Routes foreground video audio live to your chosen sound desk, headphone jack, or HDMI output without echoing between Operator and Audience windows.'
+                : 'Audio device selection requires Chrome, Edge, or the DullPresenter Desktop App; currently using your OS default audio output.'}
+            </p>
+          </section>
+
+          {/* Stage Display Layout & Clock */}
+          <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+            <div className="mb-3 flex items-center gap-2 font-semibold text-zinc-200">
+              <Layout className="h-4 w-4 text-sky-400" />
+              <span>Stage Display Layout &amp; Clock</span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {STAGE_LAYOUT_OPTIONS.map((opt) => {
+                const active = (settings.stageLayout ?? 'classic') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setStageLayout(opt.id as StageLayoutMode);
+                      void updateSettings({ stageLayout: opt.id });
+                    }}
+                    className={`rounded-lg border p-2.5 text-left transition ${
+                      active
+                        ? 'border-sky-400/70 bg-sky-500/15 text-sky-100'
+                        : 'border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700'
+                    }`}
+                  >
+                    <div className="font-semibold">{opt.label}</div>
+                    <div className="mt-0.5 text-[10px] text-zinc-400">{opt.description}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-3">
+              <div className="flex items-center gap-2 font-medium text-zinc-300">
+                <Clock className="h-3.5 w-3.5 text-sky-400" />
+                <span>Stage Display 24-Hour Clock</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.clock24h}
+                onChange={(e) => {
+                  setClock24h(e.target.checked);
+                  void updateSettings({ clock24h: e.target.checked });
+                }}
+                className="h-4 w-4 accent-amber-400"
+              />
+            </div>
           </section>
 
           {/* Offline Local Storage Quota */}
@@ -241,9 +366,8 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
               Full Library Backup &amp; Transfer
             </div>
             <p className="mb-3 text-[11px] text-zinc-400">
-              Export your entire songs, notices, themes, playlists, and media into one{' '}
-              <code className="text-zinc-300">.dullpresenter.zip</code> archive—ideal for moving
-              between your Googlebook, Mac, and church booth PC.
+              Export all songs, notices, presentations, themes, media folders, playlists, and media
+              into one <code className="text-zinc-300">.dullpresenter.zip</code> archive.
             </p>
             <div className="flex flex-wrap gap-2">
               <button

@@ -289,9 +289,16 @@ export async function importMediaFile(
   file: File | Blob,
   name: string,
   category: MediaCategory,
-  options?: { idOverride?: string; skipDedupe?: boolean },
+  options?: { idOverride?: string; skipDedupe?: boolean; folderId?: string },
 ): Promise<{ asset: MediaAsset; deduplicated: boolean }> {
   const contentHash = await computeContentHash(file);
+  const defaultFolderId =
+    options?.folderId ??
+    (category === 'foreground-video'
+      ? 'folder_foreground_videos'
+      : category === 'graphic'
+        ? 'folder_notice_graphics'
+        : 'folder_lyric_backgrounds');
 
   if (!options?.skipDedupe) {
     const existing = await db.mediaAssets
@@ -301,6 +308,11 @@ export async function importMediaFile(
     if (existing && existing.category === category) {
       const binaryExists = await readMediaBinary(existing.id);
       if (binaryExists) {
+        if (options?.folderId && existing.folderId !== options.folderId) {
+          const moved: MediaAsset = { ...existing, folderId: options.folderId };
+          await db.mediaAssets.put(moved);
+          return { asset: moved, deduplicated: true };
+        }
         return { asset: existing, deduplicated: true };
       }
     }
@@ -323,6 +335,7 @@ export async function importMediaFile(
     id,
     name: name.replace(/\.[^/.]+$/, '') || name,
     category,
+    folderId: defaultFolderId,
     mimeType,
     fileSize: file.size,
     contentHash,

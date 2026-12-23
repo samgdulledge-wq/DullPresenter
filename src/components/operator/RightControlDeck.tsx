@@ -14,10 +14,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useLibraryStore } from '../../store/useLibraryStore';
 import { useLiveStore } from '../../store/useLiveStore';
-import type { VideoEndAction } from '../../types/models';
+import type { StageLayoutMode, VideoEndAction } from '../../types/models';
 import { formatDuration } from '../../utils/hash';
-import { StageDisplayView } from '../outputs/StageWindow';
+import { STAGE_LAYOUT_OPTIONS, StageDisplayView } from '../outputs/StageWindow';
 import { StageRenderer } from '../stage/StageRenderer';
 
 export function RightControlDeck() {
@@ -25,6 +26,8 @@ export function RightControlDeck() {
   const audienceConnected = useLiveStore((s) => s.audienceConnected);
   const audienceAudioUnlocked = useLiveStore((s) => s.audienceAudioUnlocked);
   const videoTelemetry = useLiveStore((s) => s.videoTelemetry);
+
+  const updateSettings = useLibraryStore((s) => s.updateSettings);
 
   const clearAll = useLiveStore((s) => s.clearAll);
   const clearSlide = useLiveStore((s) => s.clearSlide);
@@ -37,13 +40,15 @@ export function RightControlDeck() {
   const handleVideoEnded = useLiveStore((s) => s.handleVideoEnded);
 
   const setStageAlert = useLiveStore((s) => s.setStageAlert);
+  const setStageLayout = useLiveStore((s) => s.setStageLayout);
   const configureStageTimer = useLiveStore((s) => s.configureStageTimer);
   const startStageTimer = useLiveStore((s) => s.startStageTimer);
   const pauseStageTimer = useLiveStore((s) => s.pauseStageTimer);
   const resetStageTimer = useLiveStore((s) => s.resetStageTimer);
 
   const [alertInput, setAlertInput] = useState('');
-  const [previewAudioOn, setPreviewAudioOn] = useState(false);
+  // Default local video audio ON when Audience window is closed (e.g., single-screen rehearsal or NDI-only mode)
+  const [previewAudioOn, setPreviewAudioOn] = useState(true);
 
   const fg = live.foregroundVideo;
   const duration = videoTelemetry.duration || 0;
@@ -62,11 +67,19 @@ export function RightControlDeck() {
             <button
               type="button"
               onClick={() => setPreviewAudioOn((v) => !v)}
-              className="inline-flex items-center gap-1 rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200"
-              title="Toggle local rehearsal audio (while Audience window is closed)"
+              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium transition ${
+                previewAudioOn
+                  ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+              }`}
+              title="Toggle local video sound while Audience window is closed"
             >
-              {previewAudioOn ? <Volume2 className="h-3 w-3 text-amber-400" /> : <VolumeX className="h-3 w-3" />}
-              Preview Sound
+              {previewAudioOn ? (
+                <Volume2 className="h-3 w-3 text-emerald-400" />
+              ) : (
+                <VolumeX className="h-3 w-3" />
+              )}
+              {previewAudioOn ? 'Sound ON' : 'Muted'}
             </button>
           )}
           <span
@@ -143,9 +156,16 @@ export function RightControlDeck() {
               <Film className="h-3.5 w-3.5 shrink-0 text-amber-400" />
               <span className="truncate text-xs font-semibold text-zinc-100">{fg.title}</span>
             </div>
-            {audienceConnected && !audienceAudioUnlocked && (
+            {audienceConnected && !audienceAudioUnlocked ? (
               <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-amber-300">
                 Click Audience for sound
+              </span>
+            ) : (
+              <span
+                className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[9px] font-medium text-zinc-400"
+                title="Change audio output device in Settings (gear icon)"
+              >
+                {audienceConnected ? 'Audio → Audience' : previewAudioOn ? 'Audio → Local' : 'Audio Muted'}
               </span>
             )}
           </div>
@@ -222,12 +242,28 @@ export function RightControlDeck() {
         </div>
       )}
 
-      {/* Stage Display Preview */}
-      <div className="mt-4 mb-1.5 flex items-center justify-between">
+      {/* Stage Display Preview + Live Layout Switcher */}
+      <div className="mt-4 mb-1.5 flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
           Stage Display
         </span>
-        <span className="text-[10px] text-zinc-500">Confidence Monitor</span>
+        <select
+          aria-label="Stage Display Layout"
+          value={live.stageLayout ?? 'classic'}
+          onChange={(e) => {
+            const mode = e.target.value as StageLayoutMode;
+            setStageLayout(mode);
+            void updateSettings({ stageLayout: mode });
+          }}
+          className="rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium text-sky-300 outline-none focus:border-sky-500/60"
+          title="Switch Stage Display layout live"
+        >
+          {STAGE_LAYOUT_OPTIONS.map((opt) => (
+            <option key={opt.id} value={opt.id}>
+              {opt.shortLabel}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="aspect-video w-full overflow-hidden rounded-xl border border-zinc-800 bg-black">

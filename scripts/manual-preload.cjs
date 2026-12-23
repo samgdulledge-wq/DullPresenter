@@ -89,7 +89,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     currentVersion: APP_VERSION,
     latestVersion: APP_VERSION,
     releaseNotes:
-      '• Linked Check for Updates directly to GitHub Releases with in-app download & install\n• Added Bug Reports (with Diagnostic ZIP & App Data) and Feature Requests\n• Added offline Microsoft PowerPoint (.pptx) import with transitions & click-step build animations',
+      '• Universal auto-loop timers for Songs, Notices & Presentations (element-wide & per-slide overrides)\n• Stage Display layouts including exact Main Screen + Next Visual Mirror\n• Customisable Media Bin folders (Lyric Backgrounds, Notices Graphics, Preach Slides, Foreground Videos + custom)\n• Fixed foreground video audio routing with OS Audio Output Device selector & Test Sound chime',
     downloadUrl: `${REPO_URL}/releases/download/v${APP_VERSION}/DullPresenter-Setup-${APP_VERSION}.exe`,
     assetName: `DullPresenter-Setup-${APP_VERSION}.exe`,
     assetSize: 139120023,

@@ -53,8 +53,10 @@ function OperatorConsole() {
   const handleVideoEnded = useLiveStore((s) => s.handleVideoEnded);
   const setTransitionMs = useLiveStore((s) => s.setTransitionMs);
   const setClock24h = useLiveStore((s) => s.setClock24h);
+  const setStageLayout = useLiveStore((s) => s.setStageLayout);
+  const setAudioOutputDeviceId = useLiveStore((s) => s.setAudioOutputDeviceId);
   const stepLiveSlide = useLiveStore((s) => s.stepLiveSlide);
-  const advanceNoticeLoopTick = useLiveStore((s) => s.advanceNoticeLoopTick);
+  const advanceSlideLoopTick = useLiveStore((s) => s.advanceSlideLoopTick);
   const clearAll = useLiveStore((s) => s.clearAll);
   const clearSlide = useLiveStore((s) => s.clearSlide);
   const clearBackground = useLiveStore((s) => s.clearBackground);
@@ -98,12 +100,26 @@ function OperatorConsole() {
     void initialize();
   }, [initialize]);
 
-  // Apply persisted transition & clock settings once loaded
+  // Apply persisted transition, clock, stage layout & audio output device once loaded
   useEffect(() => {
     if (!ready) return;
     setTransitionMs(settings.transitionMs);
     setClock24h(settings.clock24h);
-  }, [ready, settings.transitionMs, settings.clock24h, setTransitionMs, setClock24h]);
+    if (settings.stageLayout) {
+      setStageLayout(settings.stageLayout);
+    }
+    setAudioOutputDeviceId(settings.audioOutputDeviceId ?? '');
+  }, [
+    ready,
+    settings.transitionMs,
+    settings.clock24h,
+    settings.stageLayout,
+    settings.audioOutputDeviceId,
+    setTransitionMs,
+    setClock24h,
+    setStageLayout,
+    setAudioOutputDeviceId,
+  ]);
 
   // PWA LaunchQueue File Handler (double-click .dullpresenter.zip on Windows/macOS/Googlebook OS)
   useEffect(() => {
@@ -167,13 +183,20 @@ function OperatorConsole() {
     handleVideoEnded,
   ]);
 
-  // Notice Auto-Loop ticker (checks every 250ms)
+  // Universal Slide Auto-Loop / Per-Slide Timer ticker (checks every 250ms for Songs, Notices & Presentations)
   useEffect(() => {
     const id = window.setInterval(() => {
-      advanceNoticeLoopTick(useLibraryStore.getState().noticeDecks);
+      const lib = useLibraryStore.getState();
+      advanceSlideLoopTick({
+        songs: lib.songs,
+        noticeDecks: lib.noticeDecks,
+        presentations: lib.presentations,
+        themes: lib.themes,
+        mediaAssets: lib.mediaAssets,
+      });
     }, 250);
     return () => window.clearInterval(id);
-  }, [advanceNoticeLoopTick]);
+  }, [advanceSlideLoopTick]);
 
   // Global Operator Keyboard Shortcuts
   useEffect(() => {

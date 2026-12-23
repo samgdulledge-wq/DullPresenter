@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   LyricTheme,
+  MediaFolder,
   NoticeDeck,
   PresetBackground,
   ServicePlaylist,
@@ -538,10 +539,54 @@ export function createStarterPlaylist(): ServicePlaylist {
   };
 }
 
+export const DEFAULT_MEDIA_FOLDERS: MediaFolder[] = [
+  {
+    id: 'folder_lyric_backgrounds',
+    name: 'Lyric Backgrounds',
+    role: 'background',
+    accentColor: 'violet',
+    includePresets: true,
+    order: 0,
+    createdAt: 1,
+    updatedAt: 1,
+  },
+  {
+    id: 'folder_notice_graphics',
+    name: 'Notices Graphics',
+    role: 'background',
+    accentColor: 'emerald',
+    includePresets: false,
+    order: 1,
+    createdAt: 2,
+    updatedAt: 2,
+  },
+  {
+    id: 'folder_preach_slides',
+    name: 'Preach Slides',
+    role: 'background',
+    accentColor: 'sky',
+    includePresets: false,
+    order: 2,
+    createdAt: 3,
+    updatedAt: 3,
+  },
+  {
+    id: 'folder_foreground_videos',
+    name: 'Foreground Videos',
+    role: 'foreground-video',
+    accentColor: 'amber',
+    includePresets: false,
+    order: 3,
+    createdAt: 4,
+    updatedAt: 4,
+  },
+];
+
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   id: 'app-settings',
   transitionMs: 450,
   clock24h: false,
+  stageLayout: 'classic',
   defaultThemeId: 'theme_classic_center',
   updateFeedUrl: 'https://api.github.com/repos/samgdulledge-wq/DullPresenter/releases/latest',
 };

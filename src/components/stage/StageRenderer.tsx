@@ -8,6 +8,7 @@ import type {
   SlideTransitionSpec,
   VideoTelemetry,
 } from '../../types/models';
+import { applyAudioSink } from '../../utils/audioRouting';
 import { MediaBackground, useMediaUrl } from './MediaAssetView';
 import { SlideContentView } from './SlideContent';
 
@@ -224,6 +225,7 @@ interface ForegroundVideoLayerProps {
   fg: ActiveForegroundVideoState;
   authoritative: boolean;
   muted: boolean;
+  audioOutputDeviceId?: string;
   transitionMs: number;
   onAudioUnlockChange?: (unlocked: boolean) => void;
   onTelemetry?: (telemetry: VideoTelemetry) => void;
@@ -234,6 +236,7 @@ function ForegroundVideoLayer({
   fg,
   authoritative,
   muted,
+  audioOutputDeviceId,
   transitionMs,
   onAudioUnlockChange,
   onTelemetry,
@@ -241,54 +244,77 @@ function ForegroundVideoLayer({
 }: ForegroundVideoLayerProps) {
   const url = useMediaUrl(fg.mediaId);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const lastRevisionRef = useRef<number>(fg.revision);
   const [visible, setVisible] = useState(false);
+
+  const shouldMute = muted || fg.muted || fg.volume <= 0;
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(id);
   }, []);
 
-  // Restart when revision increments
+  // Route audio to selected output device (e.g. USB sound desk / HDMI / System Default)
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !url || muted) return;
+    void applyAudioSink(vid, audioOutputDeviceId);
+  }, [audioOutputDeviceId, url, muted]);
+
+  // Unified playback, volume, mute & restart synchronization (prevents double-play AbortError self-muting)
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid || !url) return;
-    vid.currentTime = 0;
-    if (fg.playing) {
-      vid
-        .play()
-        .then(() => onAudioUnlockChange?.(!vid.muted))
-        .catch(() => {
+
+    let cancelled = false;
+    const isRestart = lastRevisionRef.current !== fg.revision;
+    if (isRestart) {
+      lastRevisionRef.current = fg.revision;
+      vid.currentTime = 0;
+    }
+
+    vid.volume = Math.min(1, Math.max(0, fg.volume));
+    vid.muted = shouldMute;
+
+    const attemptPlay = async () => {
+      if (!fg.playing) {
+        vid.pause();
+        return;
+      }
+      if (!muted) {
+        await applyAudioSink(vid, audioOutputDeviceId);
+      }
+      if (cancelled) return;
+      vid.muted = shouldMute;
+      try {
+        await vid.play();
+        if (!cancelled && !shouldMute) {
+          onAudioUnlockChange?.(true);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        const errName = (err as { name?: string })?.name;
+        // ONLY fall back to muted playback on genuine browser autoplay denial (NotAllowedError).
+        // Never self-mute on AbortError caused by source load/seek races!
+        if (errName === 'NotAllowedError' && !shouldMute) {
           vid.muted = true;
           onAudioUnlockChange?.(false);
-          void vid.play().catch(() => {});
-        });
-    }
-  }, [fg.revision, url]);
+          try {
+            await vid.play();
+          } catch {
+            // Ignore secondary failure
+          }
+        }
+      }
+    };
 
-  // Sync play/pause & volume props
-  useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid || !url) return;
-    vid.volume = fg.volume;
-    vid.muted = muted || fg.muted;
+    void attemptPlay();
+    return () => {
+      cancelled = true;
+    };
+  }, [fg.playing, fg.volume, fg.muted, fg.revision, shouldMute, muted, audioOutputDeviceId, url]);
 
-    if (fg.playing) {
-      vid
-        .play()
-        .then(() => {
-          if (!muted && !fg.muted) onAudioUnlockChange?.(true);
-        })
-        .catch(() => {
-          vid.muted = true;
-          onAudioUnlockChange?.(false);
-          void vid.play().catch(() => {});
-        });
-    } else {
-      vid.pause();
-    }
-  }, [fg.playing, fg.volume, fg.muted, muted, url]);
-
-  // Listen for direct BroadcastChannel VIDEO_COMMANDs (seek, play, pause, restart)
+  // Listen for direct BroadcastChannel VIDEO_COMMANDs (seek, play, pause, restart, volume)
   useEffect(() => {
     const unsub = syncBus.subscribe((msg) => {
       const vid = videoRef.current;
@@ -299,14 +325,17 @@ function ForegroundVideoLayer({
           vid.currentTime = Math.max(0, Math.min(vid.duration || msg.value, msg.value));
         } else if (msg.command === 'restart') {
           vid.currentTime = 0;
+          vid.muted = shouldMute;
           void vid.play().catch(() => {});
         } else if (msg.command === 'play') {
+          vid.muted = shouldMute;
           void vid.play().catch(() => {});
         } else if (msg.command === 'pause') {
           vid.pause();
         } else if (msg.command === 'volume' && typeof msg.value === 'number') {
-          vid.volume = Math.min(1, Math.max(0, msg.value));
-          if (!muted) vid.muted = msg.value === 0;
+          const nextVol = Math.min(1, Math.max(0, msg.value));
+          vid.volume = nextVol;
+          if (!muted) vid.muted = nextVol === 0;
         }
       } else if (!authoritative && msg.type === 'VIDEO_TELEMETRY') {
         if (msg.telemetry.mediaId === fg.mediaId) {
@@ -318,7 +347,7 @@ function ForegroundVideoLayer({
       }
     });
     return unsub;
-  }, [authoritative, fg.mediaId, muted]);
+  }, [authoritative, fg.mediaId, muted, shouldMute]);
 
   // Authoritative telemetry emitter (every 250ms)
   useEffect(() => {
@@ -360,7 +389,20 @@ function ForegroundVideoLayer({
         playsInline
         preload="auto"
         loop={fg.endAction === 'loop'}
-        muted={muted || fg.muted}
+        muted={shouldMute}
+        onCanPlay={() => {
+          const vid = videoRef.current;
+          if (!vid || !fg.playing || !vid.paused) return;
+          vid.muted = shouldMute;
+          vid.volume = Math.min(1, Math.max(0, fg.volume));
+          void vid.play().catch((err) => {
+            if ((err as { name?: string })?.name === 'NotAllowedError' && !shouldMute) {
+              vid.muted = true;
+              onAudioUnlockChange?.(false);
+              void vid.play().catch(() => {});
+            }
+          });
+        }}
         onEnded={() => {
           if (authoritative && fg.endAction !== 'loop') {
             onEnded?.(fg.mediaId, fg.endAction);
@@ -510,6 +552,7 @@ export function StageRenderer({
             fg={live.foregroundVideo}
             authoritative={authoritativeVideo}
             muted={muteVideo}
+            audioOutputDeviceId={live.audioOutputDeviceId}
             transitionMs={transitionMs}
             onAudioUnlockChange={onAudioUnlockChange}
             onTelemetry={onVideoTelemetry}

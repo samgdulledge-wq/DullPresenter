@@ -464,6 +464,21 @@ if (!gotLock) {
       // Ignore cleanup errors
     }
 
+    // Allow local app origin to enumerate audio output devices & apply setSinkId audio routing
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+      const url = webContents?.getURL?.() || '';
+      const isLocal = url.startsWith('http://127.0.0.1') || url.startsWith('http://localhost');
+      const allowed = new Set(['media', 'speaker-selection', 'window-management', 'fullscreen']);
+      callback(isLocal && allowed.has(permission));
+    });
+    session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => {
+      const isLocal =
+        requestingOrigin.startsWith('http://127.0.0.1') ||
+        requestingOrigin.startsWith('http://localhost');
+      const allowed = new Set(['media', 'speaker-selection', 'window-management', 'fullscreen']);
+      return isLocal && allowed.has(permission);
+    });
+
     if (process.env.DULLPRESENTER_DEV_URL) {
       appOrigin = process.env.DULLPRESENTER_DEV_URL;
     } else {

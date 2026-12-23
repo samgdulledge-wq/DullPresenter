@@ -1327,6 +1327,10 @@ export async function importPowerPointFile(
       elements,
       transition,
       animations: animations.length > 0 ? animations : undefined,
+      durationOverrideSeconds:
+        transition?.advanceAfterMs && transition.advanceAfterMs >= 1000
+          ? Math.max(1, Math.round(transition.advanceAfterMs / 1000))
+          : undefined,
       notes,
     });
   }

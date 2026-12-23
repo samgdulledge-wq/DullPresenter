@@ -12,6 +12,7 @@ export interface LyricSlide {
   id: string;
   text: string;
   notes?: string;
+  durationOverrideSeconds?: number;
 }
 
 export interface SongSection {
@@ -33,6 +34,8 @@ export interface Song {
   artist?: string;
   defaultThemeId: string;
   defaultBackgroundId?: string; // Can be a MediaAsset id OR a built-in preset background id ('preset:...')
+  loopEnabled?: boolean;
+  loopIntervalSeconds?: number;
   sections: SongSection[];
   arrangements: SongArrangement[];
   activeArrangementId: string;
@@ -230,6 +233,8 @@ export interface PresentationDeck {
   sourceFilename?: string;
   originalWidth?: number;
   originalHeight?: number;
+  loopEnabled?: boolean;
+  loopIntervalSeconds?: number;
   slides: NoticeSlide[];
   createdAt: number;
   updatedAt: number;
@@ -241,10 +246,26 @@ export type MediaCategory =
   | 'foreground-video'
   | 'graphic';
 
+export type MediaFolderRole = 'background' | 'foreground-video';
+
+export type MediaFolderAccent = 'violet' | 'emerald' | 'sky' | 'amber' | 'rose' | 'zinc';
+
+export interface MediaFolder {
+  id: string;
+  name: string;
+  role: MediaFolderRole;
+  accentColor: MediaFolderAccent;
+  includePresets?: boolean;
+  order: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface MediaAsset {
   id: string;
   name: string;
   category: MediaCategory;
+  folderId?: string;
   mimeType: string;
   fileSize: number;
   contentHash: string;
@@ -369,10 +390,18 @@ export interface StageTimerState {
   accumulatedSeconds: number; // Elapsed seconds accumulated prior to current run
 }
 
+export type StageLayoutMode =
+  | 'classic'
+  | 'mirror-both'
+  | 'mirror-current'
+  | 'speaker-notes';
+
 export interface NextSlidePreview {
   label: string;
   text: string;
   kind: 'lyric' | 'notice' | 'presentation' | 'video' | 'end';
+  previewSlide?: ActiveSlideState | null;
+  previewBackground?: ActiveBackgroundState | null;
 }
 
 export interface LiveOutputState {
@@ -384,6 +413,8 @@ export interface LiveOutputState {
   currentItemTitle: string;
   stageAlert: string | null;
   stageTimer: StageTimerState;
+  stageLayout: StageLayoutMode;
+  audioOutputDeviceId?: string;
   clock24h: boolean;
   updatedAt: number;
 }
@@ -435,6 +466,8 @@ export interface AppSettings {
   id: 'app-settings';
   transitionMs: number;
   clock24h: boolean;
+  stageLayout?: StageLayoutMode;
+  audioOutputDeviceId?: string;
   audienceScreenLabel?: string;
   stageScreenLabel?: string;
   defaultThemeId: string;

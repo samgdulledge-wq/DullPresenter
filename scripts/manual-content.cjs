@@ -29,6 +29,7 @@ function buildManualHtml({ version, screenshotsDir }) {
     operator: imgDataUri(screenshotsDir, '01-operator-overview.png'),
     audience: imgDataUri(screenshotsDir, '02-audience-output.png'),
     stage: imgDataUri(screenshotsDir, '03-stage-display.png'),
+    stageMirror: imgDataUri(screenshotsDir, '03b-stage-mirror.png'),
     reflow: imgDataUri(screenshotsDir, '04-reflow-editor.png'),
     notices: imgDataUri(screenshotsDir, '05-notice-editor.png'),
     pptx: imgDataUri(screenshotsDir, '06-presentations-pptx.png'),
@@ -690,13 +691,13 @@ function buildManualHtml({ version, screenshotsDir }) {
 
     <div class="toc-grid">
       <div class="toc-item"><span class="toc-num">1</span><div><span class="toc-title">Installation &amp; Platform Setup</span><span class="toc-desc">Windows, macOS (Gatekeeper fix), and Googlebook OS PWA</span></div></div>
-      <div class="toc-item"><span class="toc-num">2</span><div><span class="toc-title">Multi-Screen &amp; Display Settings</span><span class="toc-desc">Connecting projectors, Stage monitors, storage &amp; backups</span></div></div>
-      <div class="toc-item"><span class="toc-num">3</span><div><span class="toc-title">Operator Console &amp; Live Outputs</span><span class="toc-desc">3-layer engine, Audience Output, Stage Display &amp; Clear bar</span></div></div>
-      <div class="toc-item"><span class="toc-num">4</span><div><span class="toc-title">Songs, Reflow &amp; Arrangements</span><span class="toc-desc">Creating songs, section tags, slide splits &amp; arrangements</span></div></div>
+      <div class="toc-item"><span class="toc-num">2</span><div><span class="toc-title">Displays, Audio Routing &amp; Settings</span><span class="toc-desc">Projectors, sound-desk video audio, Stage layouts &amp; backups</span></div></div>
+      <div class="toc-item"><span class="toc-num">3</span><div><span class="toc-title">Operator Console &amp; Stage Layouts</span><span class="toc-desc">3-layer engine, Audience Output, Classic &amp; Visual Mirror Stage</span></div></div>
+      <div class="toc-item"><span class="toc-num">4</span><div><span class="toc-title">Songs, Reflow &amp; Loop Timers</span><span class="toc-desc">Section tags, arrangements &amp; universal slide/element timers</span></div></div>
       <div class="toc-item"><span class="toc-num">5</span><div><span class="toc-title">Lyric Theme Designer</span><span class="toc-desc">Fonts, sizing, shadows, outlines &amp; readable scrims</span></div></div>
       <div class="toc-item"><span class="toc-num">6</span><div><span class="toc-title">Notice Decks &amp; Visual Editor</span><span class="toc-desc">Canva bulk import, 1920×1080 slide designer &amp; Auto-Loop</span></div></div>
       <div class="toc-item"><span class="toc-num">7</span><div><span class="toc-title">PowerPoint (.pptx) Import &amp; Live Builds</span><span class="toc-desc">Transitions, click-step bullet reveals &amp; Speaker Notes</span></div></div>
-      <div class="toc-item"><span class="toc-num">8</span><div><span class="toc-title">Media Bin &amp; Foreground Videos</span><span class="toc-desc">Motion backgrounds, video playback, audio &amp; End Actions</span></div></div>
+      <div class="toc-item"><span class="toc-num">8</span><div><span class="toc-title">Media Bin Folders &amp; Videos</span><span class="toc-desc">Customisable folders, graphics, video audio &amp; End Actions</span></div></div>
       <div class="toc-item"><span class="toc-num">9</span><div><span class="toc-title">NDI Network Screens</span><span class="toc-desc">LAN screens, Studio Monitor testing &amp; OBS Alpha Key/Fill</span></div></div>
       <div class="toc-item"><span class="toc-num">10</span><div><span class="toc-title">Service Bundles &amp; Offline Backups</span><span class="toc-desc">Exporting &amp; importing .dullpresenter.zip between machines</span></div></div>
       <div class="toc-item"><span class="toc-num">11</span><div><span class="toc-title">Updates, Bug Reports &amp; Requests</span><span class="toc-desc">In-app GitHub auto-updater &amp; Diagnostic ZIP reporting</span></div></div>
@@ -831,20 +832,20 @@ function buildManualHtml({ version, screenshotsDir }) {
       </div>
     </div>
 
-    <h2>Step 2: Assign Displays in DullPresenter Settings</h2>
+    <h2>Step 2: Assign Displays, Video Audio Output &amp; Stage Layout</h2>
     <ol class="step-list">
       <li>Click the <strong>Settings (gear icon)</strong> in the far top-right corner of the Top Bar.</li>
-      <li>Click <strong>Detect Displays</strong> to list all connected HDMI/DisplayPort/USB-C monitors. (In browser/PWA mode, click <strong>Allow</strong> if Chrome asks for Window Management permission.)</li>
-      <li>Select your projector under <strong>Audience Projector Screen</strong> and your rear confidence screen under <strong>Stage Confidence Monitor</strong>.</li>
-      <li>Optionally toggle <strong>Stage Display 24-Hour Clock</strong> depending on your church&rsquo;s preference.</li>
-      <li>Close Settings, then click <strong>Audience</strong> and <strong>Stage</strong> in the Top Bar. In Desktop mode, each window opens directly onto its assigned monitor in borderless fullscreen.</li>
+      <li>Click <strong>Detect Displays</strong> and select your projector under <strong>Audience Projector Screen</strong> and your rear monitor under <strong>Stage Confidence Monitor</strong>.</li>
+      <li>Under <strong>Video Audio Output Routing</strong>, pick the audio device wired to your church sound desk (e.g. USB audio interface, line-out jack, or HDMI audio) and click <strong>Test Sound</strong> to play a chime and verify sound reaches the mixer.</li>
+      <li>Pick your default <strong>Stage Display Layout</strong> (<em>Classic Text + Next</em>, <em>Main Screen + Next Visual</em>, <em>Full Main Screen Mirror</em>, or <em>Speaker Notes + Visuals</em>) and optional 24-hour clock.</li>
+      <li>Close Settings, then click <strong>Audience</strong> and <strong>Stage</strong> in the Top Bar.</li>
     </ol>
 
     <figure>
       <div class="shot-frame modal-shot">
-        <img src="${shots.settings}" alt="Displays, Storage and Offline Backup settings modal" />
+        <img src="${shots.settings}" alt="Displays, Audio Routing, Stage and Backup settings modal" />
       </div>
-      <figcaption><strong>Figure 1 — Displays, Storage &amp; Offline Backup Settings:</strong> Assign Audience &amp; Stage displays, check offline OPFS/IndexedDB storage usage, and create full library backups.</figcaption>
+      <figcaption><strong>Figure 1 — Displays, Audio Routing, Stage &amp; Backup Settings:</strong> Assign Audience &amp; Stage displays, choose the foreground video audio output with a Test Sound chime, pick your Stage layout, and manage offline backups.</figcaption>
     </figure>
 
     <div class="callout tip">
@@ -938,10 +939,16 @@ function buildManualHtml({ version, screenshotsDir }) {
       </tbody>
     </table>
 
-    <h2>Audience Output &amp; Stage Confidence Display</h2>
+    <h2>Audience Output &amp; Stage Display Layout Modes</h2>
     <p>
-      Both output screens stay synchronised in real time via a zero-latency local channel. The <strong>Audience Output</strong> renders on a clean 1920×1080 virtual canvas with double-buffered transitions, while the <strong>Stage Display</strong> gives singers and speakers high-contrast readability from across the sanctuary:
+      Both output screens stay synchronised in real time. Use the <strong>Stage Display Layout</strong> dropdown directly above the Stage preview in the Right Control Deck (or inside Settings) to switch live between 4 confidence-monitor views:
     </p>
+    <ul>
+      <li><strong>Classic Text + Next:</strong> Large high-contrast text for Current Slide &amp; Next Slide, ideal for singing lyrics from across the room.</li>
+      <li><strong>Main Screen + Next Visual:</strong> Shows an <em>exact live image</em> of what is appearing on the main projector screen alongside an <em>exact visual preview</em> of the next slide (backgrounds, themes, notices, and PowerPoint builds included).</li>
+      <li><strong>Full Main Screen Mirror:</strong> Full-frame exact replica of the Audience screen with a sleek top clock, timer, and alert bar.</li>
+      <li><strong>Speaker Notes + Visuals:</strong> Current &amp; Next visual thumbnails across the top with extra-large Speaker Notes underneath.</li>
+    </ul>
 
     <div class="shot-grid-2">
       <figure>
@@ -952,9 +959,9 @@ function buildManualHtml({ version, screenshotsDir }) {
       </figure>
       <figure>
         <div class="shot-frame">
-          <img src="${shots.stage}" alt="Stage Display showing clock, countdown timer, current and next slides, and stage alert" />
+          <img src="${shots.stageMirror}" alt="Stage Display in Main Screen plus Next Visual Mirror mode" />
         </div>
-        <figcaption><strong>Figure 4 — Stage Display:</strong> Live clock, Countdown/Elapsed timer (turns amber under 1 min, red when overtime), Current Slide, Next Slide preview, and Stage-Only Alert banner.</figcaption>
+        <figcaption><strong>Figure 4 — Stage Display (Main Screen + Next Visual):</strong> Exact live mirror of the main screen on the left, exact next slide on the right, plus clock, timer, and Stage-Only Alert.</figcaption>
       </figure>
     </div>
   </section>
@@ -1066,10 +1073,14 @@ function buildManualHtml({ version, screenshotsDir }) {
       </div>
     </div>
 
-    <h2>Running a Pre-Service Auto-Loop</h2>
+    <h2>Universal Auto-Loop &amp; Individual Slide Timers (Songs, Notices &amp; Presentations)</h2>
     <p>
-      In <strong>Show Mode</strong> with a Notice Deck selected, set your preferred <strong>Interval (seconds)</strong> (for example, <code>8s</code> or <code>10s</code>) and click <strong>Start Loop</strong>. A smooth progress bar tracks each slide before advancing automatically and wrapping around seamlessly. Click <strong>Pause</strong> or <strong>Stop</strong> at any time — triggering a song or video automatically stops the notice loop for you.
+      Every <strong>Song</strong>, <strong>Notice Deck</strong>, and <strong>PowerPoint Presentation</strong> includes the same flexible automatic timing controls in Show Mode:
     </p>
+    <ul>
+      <li><strong>Element-Wide Auto-Loop:</strong> Set the default interval (<code>Every 8s</code>), toggle <strong>Loop</strong> (wrap back to Slide 1) or <strong>Once</strong> (stop at the end), and click <strong>Start Loop</strong>. A smooth progress bar tracks each slide; triggering another item or clearing slides stops the loop automatically.</li>
+      <li><strong>Individual Per-Slide Timers (⏱):</strong> Hover over the bottom-left corner of <em>any</em> individual slide card and click the clock icon (or amber <code>12s</code> pill) to set a custom duration for that specific slide. Custom per-slide timers override the element interval during a loop <em>and</em> automatically count down and advance when that slide is triggered individually!</li>
+    </ul>
   </section>
 
   <!-- ================= CHAPTER 7: POWERPOINT (.PPTX) IMPORT ================= -->
@@ -1119,39 +1130,37 @@ function buildManualHtml({ version, screenshotsDir }) {
   <!-- ================= CHAPTER 8: MEDIA BIN & VIDEOS ================= -->
   <section class="chapter">
     <div class="chapter-kicker">Chapter 8</div>
-    <h1>Media Bin, Motion Backgrounds &amp; Foreground Videos</h1>
+    <h1>Customisable Media Bin Folders &amp; Foreground Videos</h1>
     <p>
-      The collapsible <strong>Media Bin</strong> across the bottom of Show Mode gives you instant access to both looping backgrounds (Layer 1) and full-screen audio videos (Layer 3).
+      The collapsible <strong>Media Bin</strong> across the bottom of Show Mode organises all your backgrounds, notice graphics, sermon artwork, and audio videos into customisable folders.
     </p>
 
     <div class="grid-2">
       <div class="card">
-        <h3>Backgrounds Tab (Layer 1)</h3>
+        <h3>Built-In Church Folders &amp; Customisation</h3>
         <ul>
-          <li>Includes <strong>built-in animated worship gradients</strong> (<em>Midnight Worship</em>, <em>Warm Dawn</em>, <em>Deep Forest</em>, <em>Royal Velvet</em>, etc.) ready out of the box with zero extra downloads.</li>
-          <li>Click <strong>Import</strong> — or drag and drop <code>.mp4</code>, <code>.webm</code>, <code>.jpg</code>, <code>.png</code>, or <code>.webp</code> files right onto the Media Bin — to add your own motion loops and still backdrops.</li>
-          <li>Click any tile to crossfade Layer 1 immediately. Motion background videos loop seamlessly and stay muted so they never interfere with live band audio.</li>
+          <li><strong>4 Ready-Made Folders:</strong> Starts with <em>Lyric Backgrounds</em> (includes animated worship gradients), <em>Notices Graphics</em>, <em>Preach Slides</em>, and <em>Foreground Videos</em>.</li>
+          <li><strong>Add, Rename &amp; Delete Folders:</strong> Click <strong>+ Folder</strong> to add custom folders (e.g. <em>Easter Graphics</em>, <em>Youth Backgrounds</em>) choosing either <em>Graphics / BG</em> or <em>Video (Audio)</em>. Double-click any folder tab (or click the pencil icon) to rename it. Deleting a folder safely moves its media into a fallback folder — never deleting files.</li>
+          <li><strong>Organise by Drag &amp; Drop:</strong> Drag any media thumbnail straight onto another folder tab (or click the hover <strong>Move</strong> icon) to re-file it instantly.</li>
         </ul>
       </div>
       <div class="card">
-        <h3>Foreground Videos Tab (Layer 3)</h3>
+        <h3>Importing Media &amp; Foreground Videos (Layer 3)</h3>
         <ul>
-          <li>Switch the Media Bin to <strong>Foreground Videos</strong> and import announcement clips, sermon bumpers, or testimony videos (<code>.mp4</code> / <code>.webm</code>).</li>
-          <li>Click <strong>+</strong> on a video tile to place it into your Sunday <strong>Service Order</strong>, or click the tile directly to play full-screen with audio.</li>
-          <li>All large videos are stored offline in OPFS / IndexedDB with automatic content-hash deduplication so duplicate imports never waste disk space.</li>
+          <li>Click <strong>Add Media / Add Videos</strong> — or drag and drop <code>.mp4</code>, <code>.webm</code>, <code>.png</code>, <code>.jpg</code>, or <code>.webp</code> files right onto any folder tab — to save directly into offline OPFS/IndexedDB storage.</li>
+          <li>Clicking items inside a <em>Graphics / BG</em> folder sends them straight to Layer 1 (muted looping video or crisp 16:9 image). Clicking a <em>Foreground Video</em> plays full-screen with audio on Layer 3.</li>
+          <li>Click <strong>+</strong> on a Foreground Video tile to place it into your Sunday <strong>Service Order</strong>.</li>
         </ul>
       </div>
     </div>
 
-    <h2>Live Video Transport Controls</h2>
+    <h2>Live Video Transport &amp; Sound Routing</h2>
     <p>
       Whenever a Foreground Video is active, a dedicated <strong>Video Transport Card</strong> appears directly beneath the Clear Layer bar in the Right Control Deck:
     </p>
     <ul>
-      <li><strong>Scrub Bar &amp; Timecode:</strong> View elapsed time and remaining countdown (<code>-MM:SS</code>), or drag to jump to any timestamp.</li>
-      <li><strong>Play / Pause / Restart &amp; Volume:</strong> Control live playback and master video volume cleanly without touching the projector screen.</li>
-      <li><strong>On End Behaviour:</strong> Choose what happens automatically when the video finishes:
-        <code>Clear to Black</code>, <code>Clear to BG</code> (reveals Layer 1 motion background), <code>Hold Frame</code> (pauses cleanly on the last frame), or <code>Loop</code>.</li>
+      <li><strong>Audio Routing Badge &amp; Device Selection:</strong> Displays whether sound is currently routed to <code>Audio → Audience</code> or <code>Audio → Local</code> (so you always hear sound even when testing without a second screen or via NDI). Choose your exact hardware output (sound desk USB interface, headphone jack, or HDMI) under <strong>Settings → Video Audio Output Routing</strong> and verify with <strong>Test Sound</strong>.</li>
+      <li><strong>Scrub Bar, Volume &amp; On End:</strong> Track elapsed/remaining timecode (<code>-MM:SS</code>), pause/restart, control master volume, and select what happens when the clip finishes: <code>Clear to Black</code>, <code>Clear to BG</code>, <code>Hold Frame</code>, or <code>Loop</code>.</li>
     </ul>
   </section>
 
@@ -1343,8 +1352,8 @@ function buildManualHtml({ version, screenshotsDir }) {
           <td>Install free <strong>NDI Tools</strong> from <code>ndi.video/tools</code>, restart DullPresenter (Desktop app required — web browsers cannot send native NDI), and click the Refresh icon in the NDI panel.</td>
         </tr>
         <tr>
-          <td><strong>Foreground video plays silently in Chrome/PWA</strong></td>
-          <td>Browsers block unmuted autoplay until interacted with. Click once inside the Audience window (or run the native Windows/macOS Desktop app where video audio is always unlocked automatically).</td>
+          <td><strong>Foreground video plays silently or out of the wrong speakers</strong></td>
+          <td>Open <strong>Settings → Video Audio Output Routing</strong>, select your sound desk / USB interface / HDMI output, and click <strong>Test Sound</strong>. If running in a browser/PWA, click once inside the Audience window if prompted to unlock audio.</td>
         </tr>
         <tr>
           <td><strong>Browser blocks opening Audience / Stage window</strong></td>

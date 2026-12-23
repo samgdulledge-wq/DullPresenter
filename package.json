@@ -1,7 +1,7 @@
 {
   "name": "dullpresenter",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Offline-first cross-platform church presentation app for Windows, macOS, and Googlebook OS",
   "main": "electron/main.cjs",
   "type": "module",

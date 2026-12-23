@@ -414,7 +414,7 @@ async function run() {
     await sleep(600);
 
     await operatorWin.webContents.executeJavaScript(`(() => {
-      const cards = Array.from(document.querySelectorAll('main button'));
+      const cards = Array.from(document.querySelectorAll('main [role="button"], main button'));
       const lyricCard = cards.find((b) => /Amazing grace, how sweet/i.test(b.textContent || ''));
       if (lyricCard) lyricCard.click();
     })()`);
@@ -438,6 +438,29 @@ async function run() {
     await captureToFile(operatorWin, '01-operator-overview.png');
     await captureToFile(audienceWin, '02-audience-output.png');
     await captureToFile(stageWin, '03-stage-display.png');
+
+    // Switch Stage Display to "Main Screen + Next Visual" (mirror-both) and capture live mirror!
+    await operatorWin.webContents.executeJavaScript(`(() => {
+      const sel = document.querySelector('select[aria-label="Stage Display Layout"]');
+      if (sel) {
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+        setter.call(sel, 'mirror-both');
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    })()`);
+    await sleep(900);
+    await captureToFile(stageWin, '03b-stage-mirror.png');
+
+    // Switch Stage Display back to Classic for the PowerPoint Speaker Notes screenshot
+    await operatorWin.webContents.executeJavaScript(`(() => {
+      const sel = document.querySelector('select[aria-label="Stage Display Layout"]');
+      if (sel) {
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+        setter.call(sel, 'classic');
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    })()`);
+    await sleep(400);
 
     // Clear the Stage-Only Alert before PowerPoint screenshots
     await operatorWin.webContents.executeJavaScript(`(() => {

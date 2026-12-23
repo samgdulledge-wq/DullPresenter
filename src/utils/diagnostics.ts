@@ -329,7 +329,8 @@ export async function exportDiagnosticBundle(options: {
 
   if (options.includeAppData) {
     const hasPresentations = db.tables.some((t) => t.name === 'presentations');
-    const [songs, noticeDecks, presentations, playlists, themes, mediaAssets, settings] =
+    const hasMediaFolders = db.tables.some((t) => t.name === 'mediaFolders');
+    const [songs, noticeDecks, presentations, playlists, themes, mediaAssets, mediaFolders, settings] =
       await Promise.all([
         db.songs.toArray(),
         db.noticeDecks.toArray(),
@@ -337,6 +338,7 @@ export async function exportDiagnosticBundle(options: {
         db.playlists.toArray(),
         db.themes.toArray(),
         db.mediaAssets.toArray(),
+        hasMediaFolders ? db.table('mediaFolders').toArray() : [],
         db.settings.get('app-settings'),
       ]);
 
@@ -349,6 +351,7 @@ export async function exportDiagnosticBundle(options: {
       playlists,
       themes,
       mediaAssets,
+      mediaFolders,
       settings,
     };
 

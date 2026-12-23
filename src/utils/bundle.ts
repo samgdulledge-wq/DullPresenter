@@ -8,6 +8,7 @@ import {
 import type {
   LyricTheme,
   MediaAsset,
+  MediaFolder,
   NoticeDeck,
   NoticeSlide,
   PresentationDeck,
@@ -29,6 +30,7 @@ export interface BundleManifest {
   presentations?: PresentationDeck[];
   themes: LyricTheme[];
   mediaAssets: MediaAsset[];
+  mediaFolders?: MediaFolder[];
   mediaFileMap: Record<string, string>; // mediaId -> relative path inside zip
 }
 
@@ -121,6 +123,12 @@ export async function exportServiceBundle(playlistId: string): Promise<{
   const mediaAssets = (await db.mediaAssets.bulkGet(Array.from(mediaIds))).filter(
     (m): m is MediaAsset => Boolean(m),
   );
+  const folderIds = Array.from(
+    new Set(mediaAssets.map((m) => m.folderId).filter((id): id is string => Boolean(id))),
+  );
+  const mediaFolders = (await db.mediaFolders.bulkGet(folderIds)).filter(
+    (f): f is MediaFolder => Boolean(f),
+  );
 
   const { blob, mediaCount } = await buildZipFromEntities({
     bundleKind: 'service',
@@ -130,6 +138,7 @@ export async function exportServiceBundle(playlistId: string): Promise<{
     presentations,
     themes,
     mediaAssets,
+    mediaFolders,
   });
 
   const safeName = playlist.title
@@ -153,14 +162,16 @@ export async function exportFullLibraryBackup(): Promise<{
   filename: string;
   mediaCount: number;
 }> {
-  const [playlists, songs, noticeDecks, presentations, themes, mediaAssets] = await Promise.all([
-    db.playlists.toArray(),
-    db.songs.toArray(),
-    db.noticeDecks.toArray(),
-    db.presentations.toArray(),
-    db.themes.toArray(),
-    db.mediaAssets.toArray(),
-  ]);
+  const [playlists, songs, noticeDecks, presentations, themes, mediaAssets, mediaFolders] =
+    await Promise.all([
+      db.playlists.toArray(),
+      db.songs.toArray(),
+      db.noticeDecks.toArray(),
+      db.presentations.toArray(),
+      db.themes.toArray(),
+      db.mediaAssets.toArray(),
+      db.mediaFolders.toArray(),
+    ]);
 
   const { blob, mediaCount } = await buildZipFromEntities({
     bundleKind: 'full-backup',
@@ -170,6 +181,7 @@ export async function exportFullLibraryBackup(): Promise<{
     presentations,
     themes,
     mediaAssets,
+    mediaFolders,
   });
 
   const dateTag = new Date().toISOString().slice(0, 10);
@@ -188,6 +200,7 @@ async function buildZipFromEntities(input: {
   presentations: PresentationDeck[];
   themes: LyricTheme[];
   mediaAssets: MediaAsset[];
+  mediaFolders?: MediaFolder[];
 }): Promise<{ blob: Blob; mediaCount: number }> {
   const files: Zippable = {};
   const mediaFileMap: Record<string, string> = {};
@@ -216,6 +229,7 @@ async function buildZipFromEntities(input: {
     presentations: input.presentations,
     themes: input.themes,
     mediaAssets: input.mediaAssets,
+    mediaFolders: input.mediaFolders,
     mediaFileMap,
   };
 
@@ -295,6 +309,11 @@ export async function importServiceBundle(file: Blob): Promise<BundleImportSumma
     if (!id) return id;
     return mediaIdRemap.get(id) ?? id;
   };
+
+  // Upsert custom media folders before media assets
+  for (const folder of manifest.mediaFolders ?? []) {
+    await db.mediaFolders.put(folder);
+  }
 
   // Upsert themes
   for (const theme of manifest.themes ?? []) {

@@ -4,12 +4,13 @@ Offline-first church presentation app for **Windows**, **macOS**, and **Googlebo
 
 > **[Download the Illustrated Setup & Operator User Manual (PDF)](docs/DullPresenter-User-Manual.pdf)** — step-by-step instructions with screenshots covering installation, multi-screen projectors, lyrics, notices, PowerPoint `.pptx` import, videos, Stage Display, NDI screens, updates, and troubleshooting.
 
-## Features (v1.1)
+## Features (v1.1.1)
 
 - **3 Synced Displays** via zero-latency `BroadcastChannel` (`dullpresenter-sync`):
-  - **Operator Console (`/`)**: Library (`Songs`, `Notices`, `Presentations`, `Videos`), drag-and-drop Service Playlist, color-coded ProPresenter-style slide grid, bottom Media Bin, live Audience & Stage monitors, and independent Clear Layer controls (`F1`–`F4`).
-  - **Audience Projector Output (`/?view=audience`)**: 1920×1080 virtual stage with double-buffered A/B crossfades & PowerPoint slide transitions, looping muted motion/image backgrounds, lyrics, notices, PowerPoint decks with click-step build animations, and foreground video playback with audio.
-  - **Stage Display (`/?view=stage`)**: High-contrast confidence monitor with live clock, countdown/elapsed timer, Current Slide, Speaker Notes (for PowerPoint slides), Next Slide preview, and Stage-Only Alert banner.
+  - **Operator Console (`/`)**: Library (`Songs`, `Notices`, `Presentations`, `Videos`), drag-and-drop Service Playlist, color-coded ProPresenter-style slide grid with **universal element & per-slide auto-loop timers**, **customisable Media Bin folders** (`Lyric Backgrounds`, `Notices Graphics`, `Preach Slides`, `Foreground Videos`, plus custom user folders), live Audience & Stage monitors, and independent Clear Layer controls (`F1`–`F4`).
+  - **Audience Projector Output (`/?view=audience`)**: 1920×1080 virtual stage with double-buffered A/B crossfades & PowerPoint slide transitions, looping muted motion/image backgrounds, lyrics, notices, PowerPoint decks with click-step build animations, and foreground video playback with **configurable Audio Output Device routing & Test Sound chime**.
+  - **Stage Display (`/?view=stage`)**: 4 live-switchable layouts — **Classic Text + Next**, **Main Screen + Next Visual** (exact visual mirror of what is on screen + next slide), **Full Main Screen Mirror**, and **Speaker Notes + Visuals** — alongside live clock, countdown/elapsed timer, and Stage-Only Alert banner.
+- **Universal Automatic Looping Timers**: Add an automatic looping timer to **any Song, Notice Deck, or PowerPoint Presentation** with both element-wide default intervals (`Loop` wrap or `Once`) and individual per-slide timer overrides (`⏱` on any slide card).
 - **PowerPoint (`.pptx`) Import with Transitions & Animations**: Dedicated **Presentations** tab imports `.pptx` files completely offline across Windows, macOS, and Googlebook OS (no Microsoft PowerPoint installation required), preserving slide layouts, backgrounds, embedded images, rich multi-run text & bullets, shapes, speaker notes, slide transitions (`Fade`, `Cut`, `Push`, `Wipe`, `Cover`, `Zoom`, `Split`), and click-step build animations (including per-paragraph bullet reveals).
 - **Songs, Reflow & Arrangements**: Fast Reflow lyrics editor (`[Verse 1]`, `[Chorus]`, `[Bridge]`, blank-line slide splitting), reusable arrangements, and live visual Lyric Theme Designer.
 - **Notice Decks & Visual Editor**: Bulk import Canva/PowerPoint PNG/JPG/WebP slides **plus** a built-in 1920×1080 drag/resize/snap visual slide editor with Undo/Redo and configurable Auto-Loop timer.

@@ -7,6 +7,9 @@ import type {
   LyricTheme,
   MediaAsset,
   MediaCategory,
+  MediaFolder,
+  MediaFolderAccent,
+  MediaFolderRole,
   NoticeDeck,
   NoticeSlide,
   PlaylistItem,
@@ -19,7 +22,7 @@ import type {
 import { createId } from '../utils/hash';
 import { importPowerPointFile, type PptxImportResult } from '../utils/pptxImporter';
 import { parseReflowLyrics } from '../utils/reflowParser';
-import { DEFAULT_APP_SETTINGS, DEFAULT_THEMES } from '../utils/seedData';
+import { DEFAULT_APP_SETTINGS, DEFAULT_MEDIA_FOLDERS, DEFAULT_THEMES } from '../utils/seedData';
 
 export type OperatorMode = 'show' | 'reflow' | 'notice-edit' | 'themes';
 
@@ -37,6 +40,7 @@ interface LibraryStore {
   playlists: ServicePlaylist[];
   themes: LyricTheme[];
   mediaAssets: MediaAsset[];
+  mediaFolders: MediaFolder[];
   settings: AppSettings;
 
   activeMode: OperatorMode;
@@ -91,9 +95,22 @@ interface LibraryStore {
   saveTheme: (theme: LyricTheme) => Promise<void>;
   deleteTheme: (id: string) => Promise<void>;
 
-  // Media
-  uploadMediaFiles: (files: File[], category: MediaCategory) => Promise<MediaAsset[]>;
+  // Media & Folders
+  uploadMediaFiles: (
+    files: File[],
+    category: MediaCategory,
+    folderId?: string,
+  ) => Promise<MediaAsset[]>;
   deleteMediaAsset: (id: string) => Promise<void>;
+  moveMediaAssetToFolder: (assetId: string, folderId: string) => Promise<void>;
+  createMediaFolder: (
+    name: string,
+    role: MediaFolderRole,
+    accentColor?: MediaFolderAccent,
+  ) => Promise<MediaFolder>;
+  renameMediaFolder: (folderId: string, name: string) => Promise<void>;
+  updateMediaFolder: (folderId: string, patch: Partial<MediaFolder>) => Promise<void>;
+  deleteMediaFolder: (folderId: string) => Promise<void>;
 
   // Settings
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
@@ -107,6 +124,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   playlists: [],
   themes: [],
   mediaAssets: [],
+  mediaFolders: DEFAULT_MEDIA_FOLDERS,
   settings: DEFAULT_APP_SETTINGS,
 
   activeMode: 'show',
@@ -137,7 +155,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   },
 
   reloadAll: async () => {
-    const [songs, noticeDecks, presentations, playlists, themes, mediaAssets, settings] =
+    const [songs, noticeDecks, presentations, playlists, themes, mediaAssets, mediaFolders, settings] =
       await Promise.all([
         db.songs.orderBy('title').toArray(),
         db.noticeDecks.orderBy('updatedAt').reverse().toArray(),
@@ -145,6 +163,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         db.playlists.orderBy('updatedAt').reverse().toArray(),
         db.themes.toArray(),
         db.mediaAssets.orderBy('createdAt').reverse().toArray(),
+        db.mediaFolders.orderBy('order').toArray(),
         db.settings.get('app-settings'),
       ]);
 
@@ -155,6 +174,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       playlists,
       themes: themes.length > 0 ? themes : DEFAULT_THEMES,
       mediaAssets,
+      mediaFolders: mediaFolders.length > 0 ? mediaFolders : DEFAULT_MEDIA_FOLDERS,
       settings: settings ?? DEFAULT_APP_SETTINGS,
     });
   },
@@ -521,7 +541,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     await get().reloadAll();
   },
 
-  uploadMediaFiles: async (files, category) => {
+  uploadMediaFiles: async (files, category, folderId) => {
     const uploaded: MediaAsset[] = [];
     for (const file of files) {
       let resolvedCategory = category;
@@ -531,7 +551,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       } else if (category === 'background-image' && file.type.startsWith('video/')) {
         resolvedCategory = 'background-video';
       }
-      const { asset } = await importMediaFile(file, file.name, resolvedCategory);
+      const { asset } = await importMediaFile(file, file.name, resolvedCategory, { folderId });
       uploaded.push(asset);
     }
     await get().reloadAll();
@@ -544,6 +564,77 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     await db.mediaAssets.delete(id);
     await get().reloadAll();
     syncBus.post({ type: 'MEDIA_UPDATED' });
+  },
+
+  moveMediaAssetToFolder: async (assetId, folderId) => {
+    const asset = await db.mediaAssets.get(assetId);
+    const folder = await db.mediaFolders.get(folderId);
+    if (!asset || !folder) return;
+    let nextCategory = asset.category;
+    if (folder.role === 'foreground-video' && asset.mimeType.startsWith('video/')) {
+      nextCategory = 'foreground-video';
+    } else if (folder.role === 'background') {
+      nextCategory = asset.mimeType.startsWith('video/') ? 'background-video' : 'background-image';
+    }
+    await db.mediaAssets.put({ ...asset, folderId, category: nextCategory });
+    await get().reloadAll();
+    syncBus.post({ type: 'MEDIA_UPDATED' });
+  },
+
+  createMediaFolder: async (name, role, accentColor) => {
+    const now = Date.now();
+    const existing = get().mediaFolders;
+    const maxOrder = existing.reduce((max, f) => Math.max(max, f.order), -1);
+    const folder: MediaFolder = {
+      id: createId('mfold'),
+      name: name.trim() || 'New Folder',
+      role,
+      accentColor: accentColor ?? (role === 'foreground-video' ? 'amber' : 'sky'),
+      includePresets: false,
+      order: maxOrder + 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.mediaFolders.put(folder);
+    await get().reloadAll();
+    return folder;
+  },
+
+  renameMediaFolder: async (folderId, name) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const folder = await db.mediaFolders.get(folderId);
+    if (!folder) return;
+    await db.mediaFolders.put({ ...folder, name: trimmed, updatedAt: Date.now() });
+    await get().reloadAll();
+  },
+
+  updateMediaFolder: async (folderId, patch) => {
+    const folder = await db.mediaFolders.get(folderId);
+    if (!folder) return;
+    await db.mediaFolders.put({ ...folder, ...patch, updatedAt: Date.now() });
+    await get().reloadAll();
+  },
+
+  deleteMediaFolder: async (folderId) => {
+    const folders = get().mediaFolders;
+    if (folders.length <= 1) return;
+    const target = folders.find((f) => f.id === folderId);
+    if (!target) return;
+    const fallback =
+      folders.find((f) => f.id !== folderId && f.role === target.role) ??
+      folders.find((f) => f.id !== folderId);
+    if (!fallback) return;
+
+    // Preserve all user media files by relocating them into the fallback folder
+    const assetsInFolder = await db.mediaAssets.where('folderId').equals(folderId).toArray();
+    if (assetsInFolder.length > 0) {
+      await db.mediaAssets.bulkPut(
+        assetsInFolder.map((a) => ({ ...a, folderId: fallback.id })),
+      );
+    }
+    await db.mediaFolders.delete(folderId);
+    await get().reloadAll();
   },
 
   updateSettings: async (patch) => {

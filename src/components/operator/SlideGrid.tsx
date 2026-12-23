@@ -1,25 +1,68 @@
 import {
-  Film,
+  ChevronLeft,
+  ChevronRight,
   FileText,
+  FileUp,
+  Film,
   ImagePlus,
   Layers,
   Pause,
   PenSquare,
   Play,
   Repeat,
+  Sparkles,
   Square,
+  StickyNote,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { resolveBackgroundSpec, useLiveStore } from '../../store/useLiveStore';
 import { useToastStore } from '../../store/useToastStore';
-import type { NoticeSlide, VideoEndAction } from '../../types/models';
+import type { NoticeSlide, SlideTransitionType, VideoEndAction } from '../../types/models';
 import { flattenSongSlides } from '../../utils/arrangement';
 import { formatDuration } from '../../utils/hash';
+import { getSlideMaxBuildStep } from '../../utils/pptxImporter';
 import { SECTION_COLORS } from '../../utils/reflowParser';
 import { PRESET_BACKGROUNDS } from '../../utils/seedData';
 import { NoticeSlideView } from '../stage/SlideContent';
 import { VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from '../stage/StageRenderer';
+
+function formatTransitionBadge(type: SlideTransitionType): string {
+  switch (type) {
+    case 'push-left':
+      return 'Push ←';
+    case 'push-right':
+      return 'Push →';
+    case 'push-up':
+      return 'Push ↑';
+    case 'push-down':
+      return 'Push ↓';
+    case 'wipe-left':
+      return 'Wipe ←';
+    case 'wipe-right':
+      return 'Wipe →';
+    case 'wipe-up':
+      return 'Wipe ↑';
+    case 'wipe-down':
+      return 'Wipe ↓';
+    case 'cover-left':
+      return 'Cover ←';
+    case 'cover-right':
+      return 'Cover →';
+    case 'cover-up':
+      return 'Cover ↑';
+    case 'cover-down':
+      return 'Cover ↓';
+    case 'zoom':
+      return 'Zoom';
+    case 'split':
+      return 'Split';
+    case 'cut':
+      return 'Cut';
+    default:
+      return 'Fade';
+  }
+}
 
 function NoticeThumbnail({ slide }: { slide: NoticeSlide }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -57,6 +100,7 @@ function NoticeThumbnail({ slide }: { slide: NoticeSlide }) {
 export function SlideGrid() {
   const songs = useLibraryStore((s) => s.songs);
   const noticeDecks = useLibraryStore((s) => s.noticeDecks);
+  const presentations = useLibraryStore((s) => s.presentations);
   const playlists = useLibraryStore((s) => s.playlists);
   const themes = useLibraryStore((s) => s.themes);
   const mediaAssets = useLibraryStore((s) => s.mediaAssets);
@@ -65,6 +109,7 @@ export function SlideGrid() {
 
   const saveSong = useLibraryStore((s) => s.saveSong);
   const saveNoticeDeck = useLibraryStore((s) => s.saveNoticeDeck);
+  const importPowerPointFiles = useLibraryStore((s) => s.importPowerPointFiles);
   const updatePlaylistItem = useLibraryStore((s) => s.updatePlaylistItem);
   const importImagesIntoNoticeDeck = useLibraryStore((s) => s.importImagesIntoNoticeDeck);
   const setActiveMode = useLibraryStore((s) => s.setActiveMode);
@@ -74,6 +119,8 @@ export function SlideGrid() {
   const noticeLoop = useLiveStore((s) => s.noticeLoop);
   const triggerSongSlide = useLiveStore((s) => s.triggerSongSlide);
   const triggerNoticeSlide = useLiveStore((s) => s.triggerNoticeSlide);
+  const triggerPresentationSlide = useLiveStore((s) => s.triggerPresentationSlide);
+  const setPresentationBuildStep = useLiveStore((s) => s.setPresentationBuildStep);
   const triggerForegroundVideo = useLiveStore((s) => s.triggerForegroundVideo);
   const startNoticeLoop = useLiveStore((s) => s.startNoticeLoop);
   const toggleNoticeLoopPause = useLiveStore((s) => s.toggleNoticeLoopPause);
@@ -81,6 +128,7 @@ export function SlideGrid() {
 
   const pushToast = useToastStore((s) => s.push);
   const noticeImgInputRef = useRef<HTMLInputElement | null>(null);
+  const pptxInputRef = useRef<HTMLInputElement | null>(null);
   const [loopProgress, setLoopProgress] = useState(0);
 
   // Smooth progress bar for active Notice Auto-Loop
@@ -467,6 +515,181 @@ export function SlideGrid() {
                     {isLive && (
                       <span className="absolute right-1.5 bottom-1.5 rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-zinc-950">
                         Live
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- POWERPOINT PRESENTATION VIEW ---
+  if (selectedItem.kind === 'presentation') {
+    const pres = presentations.find((p) => p.id === selectedItem.id);
+    if (!pres) {
+      return (
+        <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
+          Presentation not found in library.
+        </div>
+      );
+    }
+
+    const activePresLive =
+      live.slide?.kind === 'presentation' && live.slide.deckId === pres.id ? live.slide : null;
+    const totalAnimations = pres.slides.reduce((acc, s) => acc + (s.animations?.length ?? 0), 0);
+    const totalTransitions = pres.slides.filter((s) => Boolean(s.transition)).length;
+
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-900/40">
+        {/* Presentation Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/70 px-4 py-2.5">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-bold text-zinc-100">{pres.title}</h2>
+            <p className="text-[11px] text-zinc-500">
+              PowerPoint • {pres.slides.length} slides • {totalTransitions} transitions •{' '}
+              {totalAnimations} animation builds
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Live Build Step Transport when active slide has animations */}
+            {activePresLive && activePresLive.maxBuildStep > 0 && (
+              <div className="flex items-center gap-1 rounded-lg border border-violet-500/40 bg-violet-500/15 px-2 py-1 text-xs">
+                <Sparkles className="h-3.5 w-3.5 text-violet-300" />
+                <button
+                  type="button"
+                  disabled={activePresLive.buildStep <= 0}
+                  onClick={() => setPresentationBuildStep(pres, activePresLive.buildStep - 1)}
+                  className="rounded p-0.5 text-violet-200 hover:bg-violet-500/30 disabled:opacity-30"
+                  title="Previous build animation (ArrowLeft)"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="px-1 font-mono text-[11px] font-bold text-violet-100">
+                  Build {activePresLive.buildStep}/{activePresLive.maxBuildStep}
+                </span>
+                <button
+                  type="button"
+                  disabled={activePresLive.buildStep >= activePresLive.maxBuildStep}
+                  onClick={() => setPresentationBuildStep(pres, activePresLive.buildStep + 1)}
+                  className="rounded p-0.5 text-violet-200 hover:bg-violet-500/30 disabled:opacity-30"
+                  title="Next build animation (Space / ArrowRight)"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPresentationBuildStep(pres, activePresLive.maxBuildStep)}
+                  className="ml-1 rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-violet-500"
+                >
+                  Reveal All
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => pptxInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-600/20 px-2.5 py-1 text-xs font-medium text-violet-200 hover:bg-violet-600/35"
+            >
+              <FileUp className="h-3.5 w-3.5" />
+              Import .pptx
+            </button>
+            <input
+              ref={pptxInputRef}
+              type="file"
+              multiple
+              accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+              className="hidden"
+              onChange={(e) => {
+                const files = e.target.files ? Array.from(e.target.files) : [];
+                if (files.length > 0) {
+                  void importPowerPointFiles(files)
+                    .then((res) => {
+                      if (res.length > 0) {
+                        pushToast(`Imported "${res[0].deck.title}" (${res[0].slideCount} slides)`, 'success');
+                      }
+                    })
+                    .catch((err: Error) => pushToast(`Import failed: ${err.message}`, 'error'));
+                }
+                e.target.value = '';
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Presentation Slides Grid */}
+        <div className="flex-1 overflow-y-auto p-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {pres.slides.map((slide, idx) => {
+              const isLive = activePresLive?.slideId === slide.id;
+              const isNext =
+                activePresLive !== null && activePresLive.slideIndex + 1 === idx;
+              const maxStep = getSlideMaxBuildStep(slide);
+
+              return (
+                <div
+                  key={slide.id}
+                  onClick={() => {
+                    // Clicking an already-live slide steps its build animation forward, just like PowerPoint!
+                    if (isLive && activePresLive && activePresLive.buildStep < maxStep) {
+                      setPresentationBuildStep(pres, activePresLive.buildStep + 1);
+                    } else {
+                      triggerPresentationSlide(pres, idx, 0);
+                    }
+                  }}
+                  className={`group cursor-pointer overflow-hidden rounded-xl border transition ${
+                    isLive
+                      ? 'border-amber-400 ring-2 ring-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
+                      : isNext
+                        ? 'border-cyan-400/70 ring-1 ring-cyan-400/60'
+                        : 'border-zinc-800 hover:border-zinc-600'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1 bg-violet-700/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                    <span className="truncate">{slide.name}</span>
+                    <span className="shrink-0 font-mono">{idx + 1}</span>
+                  </div>
+                  <div className="relative">
+                    <NoticeThumbnail slide={slide} />
+
+                    {/* PowerPoint Transition / Build Badges */}
+                    <div className="pointer-events-none absolute top-1.5 left-1.5 flex flex-wrap gap-1">
+                      {slide.transition && (
+                        <span className="rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-violet-200 backdrop-blur-xs">
+                          {formatTransitionBadge(slide.transition.type)}
+                        </span>
+                      )}
+                      {maxStep > 0 && (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-amber-300 backdrop-blur-xs">
+                          <Sparkles className="h-2.5 w-2.5" />
+                          {maxStep}
+                        </span>
+                      )}
+                      {slide.notes && (
+                        <span
+                          className="inline-flex items-center rounded bg-black/75 px-1 py-0.5 text-sky-300 backdrop-blur-xs"
+                          title={slide.notes}
+                        >
+                          <StickyNote className="h-2.5 w-2.5" />
+                        </span>
+                      )}
+                    </div>
+
+                    {isLive && (
+                      <span className="absolute right-1.5 bottom-1.5 rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-zinc-950">
+                        {maxStep > 0 && activePresLive
+                          ? `Live • ${activePresLive.buildStep}/${maxStep}`
+                          : 'Live'}
+                      </span>
+                    )}
+                    {isNext && !isLive && (
+                      <span className="absolute right-1.5 bottom-1.5 rounded bg-cyan-400/90 px-1.5 py-0.5 text-[9px] font-bold uppercase text-zinc-950">
+                        Next
                       </span>
                     )}
                   </div>

@@ -2,18 +2,20 @@
 
 Offline-first church presentation Progressive Web App (PWA) for **Windows**, **macOS**, and **Googlebook OS**.
 
-## Features (v1)
+## Features (v1.1)
 
 - **3 Synced Displays** via zero-latency `BroadcastChannel` (`dullpresenter-sync`):
-  - **Operator Console (`/`)**: Library (Songs, Notice Decks, Videos), drag-and-drop Service Playlist, color-coded ProPresenter-style slide grid, bottom Media Bin, live Audience & Stage monitors, and independent Clear Layer controls (`F1`–`F4`).
-  - **Audience Projector Output (`/?view=audience`)**: 1920×1080 virtual stage with double-buffered A/B crossfades, looping muted motion/image backgrounds, lyrics & notice slides, and foreground video playback with audio.
-  - **Stage Display (`/?view=stage`)**: High-contrast confidence monitor with live clock, countdown/elapsed timer, Current Slide, Next Slide preview, and Stage-Only Alert banner.
+  - **Operator Console (`/`)**: Library (`Songs`, `Notices`, `Presentations`, `Videos`), drag-and-drop Service Playlist, color-coded ProPresenter-style slide grid, bottom Media Bin, live Audience & Stage monitors, and independent Clear Layer controls (`F1`–`F4`).
+  - **Audience Projector Output (`/?view=audience`)**: 1920×1080 virtual stage with double-buffered A/B crossfades & PowerPoint slide transitions, looping muted motion/image backgrounds, lyrics, notices, PowerPoint decks with click-step build animations, and foreground video playback with audio.
+  - **Stage Display (`/?view=stage`)**: High-contrast confidence monitor with live clock, countdown/elapsed timer, Current Slide, Speaker Notes (for PowerPoint slides), Next Slide preview, and Stage-Only Alert banner.
+- **PowerPoint (`.pptx`) Import with Transitions & Animations**: Dedicated **Presentations** tab imports `.pptx` files completely offline across Windows, macOS, and Googlebook OS (no Microsoft PowerPoint installation required), preserving slide layouts, backgrounds, embedded images, rich multi-run text & bullets, shapes, speaker notes, slide transitions (`Fade`, `Cut`, `Push`, `Wipe`, `Cover`, `Zoom`, `Split`), and click-step build animations (including per-paragraph bullet reveals).
 - **Songs, Reflow & Arrangements**: Fast Reflow lyrics editor (`[Verse 1]`, `[Chorus]`, `[Bridge]`, blank-line slide splitting), reusable arrangements, and live visual Lyric Theme Designer.
 - **Notice Decks & Visual Editor**: Bulk import Canva/PowerPoint PNG/JPG/WebP slides **plus** a built-in 1920×1080 drag/resize/snap visual slide editor with Undo/Redo and configurable Auto-Loop timer.
 - **NDI Network Screens (Windows Desktop)**: Click **NDI** in the top bar to broadcast `DullPresenter - Audience` (1080p/720p, 30/60fps, optional **Alpha Key/Fill** for transparent lower-third lyrics!) and/or `DullPresenter - Stage` over your LAN using installed NDI 5/6 Runtime (`Processing.NDI.Lib.x64.dll`). Ideal for instant testing in **NDI Studio Monitor** or OBS without needing a second physical screen.
-- **Software Updates Button**: Click **Updates** in the top bar to check for newer releases (supports GitHub Releases API or a custom JSON manifest URL in desktop mode, plus offline Service Worker updates in PWA mode).
+- **GitHub Auto-Updater (Check, Download & Install)**: Click **Updates** in the top bar to check `samgdulledge-wq/DullPresenter` GitHub Releases, automatically select the matching Windows (`Setup` / `Portable` `.exe`) or macOS (`arm64` / `x64` `.zip` / `.dmg`) installer, download in-app with progress tracking, and install/relaunch directly.
+- **Bug Reports (with App Data) & Feature Requests**: Click the **Bug** icon in the top bar to open pre-filled GitHub Bug Reports or Feature Requests with environment info & captured error logs, plus one-click export of a `DullPresenter_Diagnostics_*.zip` bundle containing logs, system diagnostics, and optional full library data/media to drag-and-drop onto the issue.
 - **100% Offline Local Storage**: Powered by IndexedDB (`Dexie.js`) + Origin Private File System (OPFS) for large MP4/WebM videos, plus self-hosted fonts (`Inter`, `Montserrat`, `Merriweather`, `Oswald`).
-- **Portable Service Bundles (`.dullpresenter.zip`)**: One-click Export/Import of a service playlist with all songs, notice decks, themes, and media files (stored uncompressed at ZIP level 0 for fast packaging + automatic content-hash deduplication on import).
+- **Portable Service Bundles (`.dullpresenter.zip`)**: One-click Export/Import of a service playlist with all songs, notice decks, presentations, themes, and media files (stored uncompressed at ZIP level 0 for fast packaging + automatic content-hash deduplication on import).
 
 ## Standalone Desktop Installers (Windows & macOS)
 

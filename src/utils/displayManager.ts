@@ -1,5 +1,9 @@
 import type { NdiChannelConfig, NdiStatusSnapshot } from '../types/models';
-import type { UpdateCheckResult } from './updateChecker';
+import type {
+  DesktopPlatformInfo,
+  UpdateCheckResult,
+  UpdateDownloadProgress,
+} from './updateChecker';
 
 export interface DetectedScreen {
   id: string;
@@ -35,7 +39,17 @@ export interface ElectronDesktopAPI {
     target: 'audience' | 'stage',
   ) => Promise<{ ok: boolean; status: NdiStatusSnapshot }>;
   getAppVersion: () => Promise<string>;
+  getPlatformInfo?: () => Promise<DesktopPlatformInfo>;
   checkForUpdates: (feedUrl?: string) => Promise<UpdateCheckResult>;
+  downloadUpdate?: (
+    downloadUrl: string,
+    assetName?: string | null,
+  ) => Promise<{ ok: boolean; filePath?: string; fileName?: string; cancelled?: boolean; error?: string }>;
+  cancelUpdateDownload?: () => Promise<boolean>;
+  installUpdate?: (
+    filePath: string,
+  ) => Promise<{ ok: boolean; mode?: string; message?: string; error?: string }>;
+  onUpdateProgress?: (cb: (progress: UpdateDownloadProgress) => void) => () => void;
   openExternalUrl: (url: string) => Promise<boolean>;
 }
 

@@ -55,3 +55,199 @@
   background-size: 200% 200%;
   animation: subtleShift 18s ease-in-out infinite;
 }
+
+/* --- PowerPoint Slide Transitions --- */
+
+@keyframes dp-slide-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dp-slide-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes dp-slide-push-left-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes dp-slide-push-left-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+@keyframes dp-slide-push-right-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes dp-slide-push-right-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes dp-slide-push-up-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes dp-slide-push-up-out {
+  from { transform: translateY(0); }
+  to { transform: translateY(-100%); }
+}
+
+@keyframes dp-slide-push-down-in {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+@keyframes dp-slide-push-down-out {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+
+@keyframes dp-slide-wipe-left-in {
+  from { clip-path: inset(0 0 0 100%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes dp-slide-wipe-right-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes dp-slide-wipe-up-in {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes dp-slide-wipe-down-in {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes dp-slide-zoom-in {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes dp-slide-zoom-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.08); }
+}
+
+@keyframes dp-slide-split-in {
+  from { clip-path: inset(0 50% 0 50%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* --- PowerPoint Element Build Animations (Entrance / Exit / Emphasis) --- */
+
+@keyframes dp-anim-appear-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dp-anim-appear-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes dp-anim-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dp-anim-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes dp-anim-fly-up-in {
+  from { opacity: 0; transform: translateY(160px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dp-anim-fly-up-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-160px); }
+}
+
+@keyframes dp-anim-fly-down-in {
+  from { opacity: 0; transform: translateY(-160px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dp-anim-fly-down-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(160px); }
+}
+
+@keyframes dp-anim-fly-left-in {
+  from { opacity: 0; transform: translateX(220px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes dp-anim-fly-left-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-220px); }
+}
+
+@keyframes dp-anim-fly-right-in {
+  from { opacity: 0; transform: translateX(-220px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes dp-anim-fly-right-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(220px); }
+}
+
+@keyframes dp-anim-float-up-in {
+  from { opacity: 0; transform: translateY(56px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dp-anim-float-up-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-56px); }
+}
+
+@keyframes dp-anim-float-down-in {
+  from { opacity: 0; transform: translateY(-56px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dp-anim-float-down-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(56px); }
+}
+
+@keyframes dp-anim-zoom-in {
+  from { opacity: 0; transform: scale(0.55); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes dp-anim-zoom-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.55); }
+}
+
+@keyframes dp-anim-wipe-up-in {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes dp-anim-wipe-down-in {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes dp-anim-wipe-left-in {
+  from { clip-path: inset(0 0 0 100%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes dp-anim-wipe-right-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes dp-anim-split-in {
+  from { clip-path: inset(0 50% 0 50%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes dp-anim-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+@keyframes dp-anim-grow {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+  100% { transform: scale(1.08); }
+}
+@keyframes dp-anim-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

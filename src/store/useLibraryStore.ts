@@ -11,11 +11,13 @@ import type {
   NoticeSlide,
   PlaylistItem,
   PlaylistItemType,
+  PresentationDeck,
   ServicePlaylist,
   Song,
   VideoEndAction,
 } from '../types/models';
 import { createId } from '../utils/hash';
+import { importPowerPointFile, type PptxImportResult } from '../utils/pptxImporter';
 import { parseReflowLyrics } from '../utils/reflowParser';
 import { DEFAULT_APP_SETTINGS, DEFAULT_THEMES } from '../utils/seedData';
 
@@ -31,6 +33,7 @@ interface LibraryStore {
   ready: boolean;
   songs: Song[];
   noticeDecks: NoticeDeck[];
+  presentations: PresentationDeck[];
   playlists: ServicePlaylist[];
   themes: LyricTheme[];
   mediaAssets: MediaAsset[];
@@ -59,6 +62,11 @@ interface LibraryStore {
   saveNoticeDeck: (deck: NoticeDeck) => Promise<void>;
   deleteNoticeDeck: (id: string) => Promise<void>;
   importImagesIntoNoticeDeck: (deckId: string, files: File[]) => Promise<NoticeSlide[]>;
+
+  // PowerPoint Presentations
+  importPowerPointFiles: (files: File[]) => Promise<PptxImportResult[]>;
+  savePresentation: (deck: PresentationDeck) => Promise<void>;
+  deletePresentation: (id: string) => Promise<void>;
 
   // Playlists
   createPlaylist: (title: string, serviceDate?: string) => Promise<ServicePlaylist>;
@@ -95,6 +103,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   ready: false,
   songs: [],
   noticeDecks: [],
+  presentations: [],
   playlists: [],
   themes: [],
   mediaAssets: [],
@@ -128,18 +137,21 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   },
 
   reloadAll: async () => {
-    const [songs, noticeDecks, playlists, themes, mediaAssets, settings] = await Promise.all([
-      db.songs.orderBy('title').toArray(),
-      db.noticeDecks.orderBy('updatedAt').reverse().toArray(),
-      db.playlists.orderBy('updatedAt').reverse().toArray(),
-      db.themes.toArray(),
-      db.mediaAssets.orderBy('createdAt').reverse().toArray(),
-      db.settings.get('app-settings'),
-    ]);
+    const [songs, noticeDecks, presentations, playlists, themes, mediaAssets, settings] =
+      await Promise.all([
+        db.songs.orderBy('title').toArray(),
+        db.noticeDecks.orderBy('updatedAt').reverse().toArray(),
+        db.presentations.orderBy('updatedAt').reverse().toArray(),
+        db.playlists.orderBy('updatedAt').reverse().toArray(),
+        db.themes.toArray(),
+        db.mediaAssets.orderBy('createdAt').reverse().toArray(),
+        db.settings.get('app-settings'),
+      ]);
 
     set({
       songs,
       noticeDecks,
+      presentations,
       playlists,
       themes: themes.length > 0 ? themes : DEFAULT_THEMES,
       mediaAssets,
@@ -357,6 +369,54 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     }
 
     return createdSlides;
+  },
+
+  importPowerPointFiles: async (files) => {
+    const pptxFiles = files.filter((f) => /\.pptx$/i.test(f.name) || f.type.includes('presentationml'));
+    const results: PptxImportResult[] = [];
+
+    for (const file of pptxFiles) {
+      const res = await importPowerPointFile(file, file.name);
+      await db.presentations.put(res.deck);
+      results.push(res);
+    }
+
+    if (results.length > 0) {
+      await get().reloadAll();
+      const first = results[0].deck;
+      set({
+        selectedItem: { kind: 'presentation', id: first.id },
+        activeMode: 'show',
+      });
+      syncBus.post({ type: 'MEDIA_UPDATED' });
+    }
+
+    return results;
+  },
+
+  savePresentation: async (deck) => {
+    const updated: PresentationDeck = { ...deck, updatedAt: Date.now() };
+    await db.presentations.put(updated);
+    set((s) => ({
+      presentations: s.presentations.map((p) => (p.id === updated.id ? updated : p)),
+    }));
+  },
+
+  deletePresentation: async (id) => {
+    await db.presentations.delete(id);
+    for (const pl of get().playlists) {
+      if (pl.items.some((i) => i.type === 'presentation' && i.refId === id)) {
+        await db.playlists.put({
+          ...pl,
+          items: pl.items.filter((i) => !(i.type === 'presentation' && i.refId === id)),
+          updatedAt: Date.now(),
+        });
+      }
+    }
+    await get().reloadAll();
+    if (get().selectedItem?.kind === 'presentation' && get().selectedItem?.id === id) {
+      set({ selectedItem: null });
+    }
   },
 
   createPlaylist: async (title, serviceDate) => {

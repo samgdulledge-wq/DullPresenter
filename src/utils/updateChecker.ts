@@ -1,6 +1,7 @@
-export const APP_VERSION = '1.0.1';
-export const DEFAULT_UPDATE_FEED_URL =
-  'https://api.github.com/repos/samgdulledge-wq/DullPresenter/releases/latest';
+export const APP_VERSION = '1.1.0';
+export const GITHUB_REPO_SLUG = 'samgdulledge-wq/DullPresenter';
+export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO_SLUG}`;
+export const DEFAULT_UPDATE_FEED_URL = `https://api.github.com/repos/${GITHUB_REPO_SLUG}/releases/latest`;
 
 export type UpdateCheckStatus =
   | 'idle'
@@ -17,8 +18,32 @@ export interface UpdateCheckResult {
   latestVersion: string | null;
   releaseNotes: string;
   downloadUrl: string | null;
+  assetName?: string | null;
+  assetSize?: number | null;
+  releasePageUrl?: string | null;
+  platform?: string;
+  arch?: string;
   message: string;
   checkedAt: number;
+}
+
+export interface UpdateDownloadProgress {
+  phase: 'downloading' | 'ready' | 'cancelled' | 'error';
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  fileName?: string;
+  filePath?: string;
+  error?: string;
+}
+
+export interface DesktopPlatformInfo {
+  platform: string;
+  arch: string;
+  version: string;
+  isPortable: boolean;
+  electronVersion: string;
+  nodeVersion: string;
 }
 
 export function parseSemver(raw: string | null | undefined): {
@@ -69,14 +94,21 @@ export function parseReleaseManifest(
   latestVersion: string | null;
   releaseNotes: string;
   downloadUrl: string | null;
+  assetName: string | null;
+  assetSize: number | null;
+  releasePageUrl: string | null;
 } {
   const rawVer = (data.version ?? data.tag_name ?? data.name) as string | undefined;
   const releaseNotes = String(data.notes ?? data.body ?? '');
+  const releasePageUrl = (data.html_url ?? null) as string | null;
 
-  let downloadUrl = (data.downloadUrl ?? data.html_url ?? null) as string | null;
-  if (!data.downloadUrl && Array.isArray(data.assets)) {
+  let downloadUrl = (data.downloadUrl ?? null) as string | null;
+  let assetName = (data.assetName ?? null) as string | null;
+  let assetSize = typeof data.assetSize === 'number' ? data.assetSize : null;
+
+  if (!downloadUrl && Array.isArray(data.assets)) {
     const namedAssets = data.assets.filter(
-      (a: unknown): a is { name: string; browser_download_url?: string } =>
+      (a: unknown): a is { name: string; browser_download_url?: string; size?: number } =>
         typeof a === 'object' &&
         a !== null &&
         typeof (a as { name?: unknown }).name === 'string',
@@ -85,16 +117,26 @@ export function parseReleaseManifest(
       platform === 'darwin'
         ? namedAssets.find((a) => /\.dmg$/i.test(a.name)) ??
           namedAssets.find((a) => /mac.*\.zip$/i.test(a.name))
-        : namedAssets.find((a) => /\.(exe|msi)$/i.test(a.name));
+        : namedAssets.find((a) => /setup.*\.exe$/i.test(a.name)) ??
+          namedAssets.find((a) => /\.(exe|msi)$/i.test(a.name));
     if (matchedAsset?.browser_download_url) {
       downloadUrl = matchedAsset.browser_download_url;
+      assetName = matchedAsset.name;
+      assetSize = typeof matchedAsset.size === 'number' ? matchedAsset.size : null;
     }
+  }
+
+  if (!downloadUrl) {
+    downloadUrl = releasePageUrl;
   }
 
   return {
     latestVersion: rawVer ? rawVer.trim().replace(/^v/i, '') : null,
     releaseNotes,
     downloadUrl,
+    assetName,
+    assetSize,
+    releasePageUrl,
   };
 }
 
@@ -138,7 +180,7 @@ export async function checkForAppUpdates(feedUrl?: string): Promise<UpdateCheckR
       latestVersion: null,
       releaseNotes: '',
       downloadUrl: null,
-      message: `Running DullPresenter v${APP_VERSION}. Configure a GitHub Releases API or JSON manifest URL in Settings to check for remote updates.`,
+      message: `Running DullPresenter v${APP_VERSION}. Configure a GitHub Releases API or JSON manifest URL to check for remote updates.`,
       checkedAt,
     };
   }
@@ -147,7 +189,14 @@ export async function checkForAppUpdates(feedUrl?: string): Promise<UpdateCheckR
     const res = await fetch(trimmed, {
       headers: { Accept: 'application/vnd.github+json, application/json' },
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      if (res.status === 404 && trimmed.includes('api.github.com')) {
+        throw new Error(
+          'HTTP 404 — no public GitHub Release found yet (check repository visibility & published releases).',
+        );
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
     const data = (await res.json()) as Record<string, unknown>;
     const parsed = parseReleaseManifest(data);
     if (!parsed.latestVersion) {
@@ -160,6 +209,9 @@ export async function checkForAppUpdates(feedUrl?: string): Promise<UpdateCheckR
         latestVersion: parsed.latestVersion,
         releaseNotes: parsed.releaseNotes,
         downloadUrl: parsed.downloadUrl,
+        assetName: parsed.assetName,
+        assetSize: parsed.assetSize,
+        releasePageUrl: parsed.releasePageUrl,
         message: `DullPresenter v${parsed.latestVersion} is available (current: v${APP_VERSION}).`,
         checkedAt,
       };
@@ -170,6 +222,9 @@ export async function checkForAppUpdates(feedUrl?: string): Promise<UpdateCheckR
       latestVersion: parsed.latestVersion,
       releaseNotes: parsed.releaseNotes,
       downloadUrl: parsed.downloadUrl,
+      assetName: parsed.assetName,
+      assetSize: parsed.assetSize,
+      releasePageUrl: parsed.releasePageUrl,
       message: `You're up to date on DullPresenter v${APP_VERSION}.`,
       checkedAt,
     };

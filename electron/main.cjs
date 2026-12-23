@@ -12,7 +12,11 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { ndiBridge } = require('./ndiBridge.cjs');
-const { checkRemoteUpdates } = require('./updater.cjs');
+const {
+  checkRemoteUpdates,
+  downloadUpdateAsset,
+  installDownloadedUpdate,
+} = require('./updater.cjs');
 
 // Allow foreground videos on Audience Output to play with sound immediately without a click gate
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -508,10 +512,71 @@ if (!gotLock) {
     });
 
     // Updates & External Links IPC
+    let activeUpdateAbort = null;
     ipcMain.handle('dp:get-app-version', () => app.getVersion());
+    ipcMain.handle('dp:get-platform-info', () => ({
+      platform: process.platform,
+      arch: process.arch,
+      version: app.getVersion(),
+      isPortable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
+      electronVersion: process.versions.electron,
+      nodeVersion: process.versions.node,
+    }));
     ipcMain.handle('dp:check-for-updates', (_event, feedUrl) =>
       checkRemoteUpdates(app.getVersion(), feedUrl),
     );
+    ipcMain.handle('dp:download-update', async (event, downloadUrl, assetName) => {
+      if (activeUpdateAbort) {
+        activeUpdateAbort.abort();
+      }
+      activeUpdateAbort = new AbortController();
+      try {
+        const res = await downloadUpdateAsset({
+          downloadUrl,
+          assetName,
+          tempDir: app.getPath('temp'),
+          abortSignal: activeUpdateAbort.signal,
+          onProgress: (progress) => {
+            if (!event.sender.isDestroyed()) {
+              event.sender.send('dp:update-progress', progress);
+            }
+          },
+        });
+        return res;
+      } catch (err) {
+        const cancelled = err.name === 'AbortError';
+        if (!event.sender.isDestroyed()) {
+          event.sender.send('dp:update-progress', {
+            phase: cancelled ? 'cancelled' : 'error',
+            percent: 0,
+            downloadedBytes: 0,
+            totalBytes: 0,
+            error: cancelled ? 'Download cancelled.' : err.message,
+          });
+        }
+        return { ok: false, cancelled, error: err.message };
+      } finally {
+        activeUpdateAbort = null;
+      }
+    });
+    ipcMain.handle('dp:cancel-update-download', () => {
+      if (activeUpdateAbort) {
+        activeUpdateAbort.abort();
+        activeUpdateAbort = null;
+      }
+      return true;
+    });
+    ipcMain.handle('dp:install-update', async (_event, filePath) => {
+      try {
+        return await installDownloadedUpdate({
+          filePath,
+          shell,
+          quitApp: () => app.quit(),
+        });
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    });
     ipcMain.handle('dp:open-external', async (_event, url) => {
       if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
         await shell.openExternal(url);

@@ -82,10 +82,86 @@ export interface BaseSlideElement {
   rotation?: number;
 }
 
+export type SlideTransitionType =
+  | 'fade'
+  | 'cut'
+  | 'push-left'
+  | 'push-right'
+  | 'push-up'
+  | 'push-down'
+  | 'wipe-left'
+  | 'wipe-right'
+  | 'wipe-up'
+  | 'wipe-down'
+  | 'cover-left'
+  | 'cover-right'
+  | 'cover-up'
+  | 'cover-down'
+  | 'zoom'
+  | 'split';
+
+export interface SlideTransitionSpec {
+  type: SlideTransitionType;
+  durationMs: number;
+  advanceAfterMs?: number;
+}
+
+export type ElementAnimationClass = 'entrance' | 'exit' | 'emphasis';
+
+export type ElementAnimationEffect =
+  | 'appear'
+  | 'fade'
+  | 'fly-left'
+  | 'fly-right'
+  | 'fly-up'
+  | 'fly-down'
+  | 'float-up'
+  | 'float-down'
+  | 'zoom'
+  | 'wipe-left'
+  | 'wipe-right'
+  | 'wipe-up'
+  | 'wipe-down'
+  | 'split'
+  | 'pulse'
+  | 'grow'
+  | 'spin';
+
+export interface ElementBuildAnimation {
+  id: string;
+  elementId: string;
+  step: number; // 0 = auto on slide entry; 1..N = click-triggered build steps
+  trigger: 'onClick' | 'withPrevious' | 'afterPrevious';
+  animClass: ElementAnimationClass;
+  effect: ElementAnimationEffect;
+  durationMs: number;
+  delayMs: number;
+  paragraphStart?: number;
+  paragraphEnd?: number;
+}
+
+export interface RichTextRun {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  color?: string;
+  fontSize?: number;
+  fontFamily?: string;
+}
+
+export interface RichTextParagraph {
+  align?: 'left' | 'center' | 'right';
+  bullet?: string;
+  spaceAfter?: number;
+  runs: RichTextRun[];
+}
+
 export interface TextSlideElement extends BaseSlideElement {
   type: 'text';
   text: string;
-  fontFamily: FontFamilyKey;
+  paragraphs?: RichTextParagraph[];
+  fontFamily: FontFamilyKey | string;
   fontSize: number;
   fontWeight: 400 | 500 | 600 | 700 | 800;
   color: string;
@@ -94,6 +170,8 @@ export interface TextSlideElement extends BaseSlideElement {
   lineHeight: number;
   backgroundColor?: string;
   backgroundOpacity?: number;
+  borderColor?: string;
+  borderWidth?: number;
   borderRadius?: number;
   padding?: number;
   shadowEnabled?: boolean;
@@ -108,6 +186,7 @@ export interface ImageSlideElement extends BaseSlideElement {
 
 export interface ShapeSlideElement extends BaseSlideElement {
   type: 'shape';
+  shapeKind?: 'rect' | 'roundRect' | 'ellipse' | 'triangle' | 'line';
   fillColor: string;
   fillOpacity: number;
   borderColor?: string;
@@ -129,6 +208,8 @@ export interface NoticeSlide {
   name: string;
   background: SlideBackgroundSpec;
   elements: SlideElement[];
+  transition?: SlideTransitionSpec;
+  animations?: ElementBuildAnimation[];
   durationOverrideSeconds?: number;
   notes?: string;
 }
@@ -138,6 +219,17 @@ export interface NoticeDeck {
   title: string;
   loopEnabled: boolean;
   loopIntervalSeconds: number;
+  slides: NoticeSlide[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface PresentationDeck {
+  id: string;
+  title: string;
+  sourceFilename?: string;
+  originalWidth?: number;
+  originalHeight?: number;
   slides: NoticeSlide[];
   createdAt: number;
   updatedAt: number;
@@ -163,7 +255,7 @@ export interface MediaAsset {
   createdAt: number;
 }
 
-export type PlaylistItemType = 'song' | 'notice-deck' | 'video';
+export type PlaylistItemType = 'song' | 'notice-deck' | 'presentation' | 'video';
 
 export interface PlaylistItem {
   id: string;
@@ -230,7 +322,23 @@ export interface ActiveNoticeSlidePayload {
   slide: NoticeSlide;
 }
 
-export type ActiveSlideState = ActiveLyricSlidePayload | ActiveNoticeSlidePayload;
+export interface ActivePresentationSlidePayload {
+  kind: 'presentation';
+  key: string;
+  deckId: string;
+  deckTitle: string;
+  slideId: string;
+  slideIndex: number;
+  totalSlides: number;
+  buildStep: number;
+  maxBuildStep: number;
+  slide: NoticeSlide;
+}
+
+export type ActiveSlideState =
+  | ActiveLyricSlidePayload
+  | ActiveNoticeSlidePayload
+  | ActivePresentationSlidePayload;
 
 export interface ActiveForegroundVideoState {
   key: string;
@@ -264,7 +372,7 @@ export interface StageTimerState {
 export interface NextSlidePreview {
   label: string;
   text: string;
-  kind: 'lyric' | 'notice' | 'video' | 'end';
+  kind: 'lyric' | 'notice' | 'presentation' | 'video' | 'end';
 }
 
 export interface LiveOutputState {

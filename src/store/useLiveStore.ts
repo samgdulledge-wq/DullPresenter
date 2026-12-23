@@ -8,12 +8,14 @@ import type {
   MediaAsset,
   NextSlidePreview,
   NoticeDeck,
+  PresentationDeck,
   Song,
   StageTimerState,
   VideoEndAction,
   VideoTelemetry,
 } from '../types/models';
 import { computeNextSongSlide, flattenSongSlides } from '../utils/arrangement';
+import { getSlideMaxBuildStep } from '../utils/pptxImporter';
 import { DEFAULT_THEMES, PRESET_BACKGROUNDS } from '../utils/seedData';
 
 export interface NoticeLoopStatus {
@@ -44,13 +46,25 @@ interface LiveStore {
     options?: { backgroundId?: string; mediaAssets?: MediaAsset[]; forceBackground?: boolean },
   ) => void;
   triggerNoticeSlide: (deck: NoticeDeck, slideIndex: number, options?: { keepLoop?: boolean }) => void;
+  triggerPresentationSlide: (
+    deck: PresentationDeck,
+    slideIndex: number,
+    buildStep?: number,
+  ) => void;
+  setPresentationBuildStep: (deck: PresentationDeck, buildStep: number) => void;
   triggerBackground: (backgroundId: string, mediaAssets: MediaAsset[]) => void;
   triggerForegroundVideo: (asset: MediaAsset, endAction?: VideoEndAction) => void;
 
-  // Step forward/backward in currently live song or notice deck
+  // Step forward/backward in currently live song, notice deck, or presentation (including build steps)
   stepLiveSlide: (
     delta: 1 | -1,
-    context: { songs: Song[]; noticeDecks: NoticeDeck[]; themes: LyricTheme[]; mediaAssets: MediaAsset[] },
+    context: {
+      songs: Song[];
+      noticeDecks: NoticeDeck[];
+      presentations?: PresentationDeck[];
+      themes: LyricTheme[];
+      mediaAssets: MediaAsset[];
+    },
   ) => boolean;
 
   // Notice auto-loop
@@ -286,6 +300,64 @@ export const useLiveStore = create<LiveStore>((set, get) => {
       }
     },
 
+    triggerPresentationSlide: (deck, slideIndex, buildStep = 0) => {
+      const slide = deck.slides[slideIndex];
+      if (!slide) return;
+
+      if (get().noticeLoop.active) {
+        get().stopNoticeLoop();
+      }
+
+      const maxBuildStep = getSlideMaxBuildStep(slide);
+      const clampedStep = Math.max(0, Math.min(maxBuildStep, buildStep));
+
+      const nextSlideObj = deck.slides[slideIndex + 1] ?? null;
+      const nextPreview: NextSlidePreview =
+        clampedStep < maxBuildStep
+          ? {
+              label: `Build Step ${clampedStep + 1}/${maxBuildStep}`,
+              text: `Next animation on "${slide.name}"`,
+              kind: 'presentation',
+            }
+          : nextSlideObj
+            ? {
+                label: `Slide ${slideIndex + 2}/${deck.slides.length}`,
+                text: nextSlideObj.name,
+                kind: 'presentation',
+              }
+            : {
+                label: 'End of Presentation',
+                text: '— End of presentation —',
+                kind: 'end',
+              };
+
+      commitLive((prev) => ({
+        ...prev,
+        foregroundVideo: null,
+        currentItemTitle: deck.title,
+        nextSlide: nextPreview,
+        slide: {
+          kind: 'presentation',
+          // Keep key stable across buildStep changes so slide transition does NOT re-trigger
+          key: `pres:${deck.id}:${slide.id}:${deck.updatedAt}`,
+          deckId: deck.id,
+          deckTitle: deck.title,
+          slideId: slide.id,
+          slideIndex,
+          totalSlides: deck.slides.length,
+          buildStep: clampedStep,
+          maxBuildStep,
+          slide,
+        },
+      }));
+    },
+
+    setPresentationBuildStep: (deck, buildStep) => {
+      const current = get().live.slide;
+      if (!current || current.kind !== 'presentation' || current.deckId !== deck.id) return;
+      get().triggerPresentationSlide(deck, current.slideIndex, buildStep);
+    },
+
     triggerBackground: (backgroundId, mediaAssets) => {
       const bg = resolveBackgroundSpec(backgroundId, mediaAssets);
       if (!bg) return;
@@ -333,7 +405,7 @@ export const useLiveStore = create<LiveStore>((set, get) => {
       }));
     },
 
-    stepLiveSlide: (delta, { songs, noticeDecks, themes, mediaAssets }) => {
+    stepLiveSlide: (delta, { songs, noticeDecks, presentations = [], themes, mediaAssets }) => {
       const current = get().live.slide;
       if (!current) return false;
 
@@ -358,6 +430,35 @@ export const useLiveStore = create<LiveStore>((set, get) => {
           else return false;
         }
         get().triggerNoticeSlide(deck, target, { keepLoop: true });
+        return true;
+      }
+
+      if (current.kind === 'presentation') {
+        const deck = presentations.find((p) => p.id === current.deckId);
+        if (!deck || deck.slides.length === 0) return false;
+
+        if (delta > 0) {
+          // Step through click animations on the current slide first
+          if (current.buildStep < current.maxBuildStep) {
+            get().triggerPresentationSlide(deck, current.slideIndex, current.buildStep + 1);
+            return true;
+          }
+          // Otherwise advance to next slide at buildStep 0
+          const nextIdx = current.slideIndex + 1;
+          if (nextIdx >= deck.slides.length) return false;
+          get().triggerPresentationSlide(deck, nextIdx, 0);
+          return true;
+        }
+
+        // Stepping backwards
+        if (current.buildStep > 0) {
+          get().triggerPresentationSlide(deck, current.slideIndex, current.buildStep - 1);
+          return true;
+        }
+        const prevIdx = current.slideIndex - 1;
+        if (prevIdx < 0) return false;
+        const prevMax = getSlideMaxBuildStep(deck.slides[prevIdx]);
+        get().triggerPresentationSlide(deck, prevIdx, prevMax);
         return true;
       }
 

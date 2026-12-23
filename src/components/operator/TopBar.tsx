@@ -1,5 +1,6 @@
 import {
   ArrowUpCircle,
+  Bug,
   Download,
   FileText,
   Monitor,
@@ -28,6 +29,7 @@ interface TopBarProps {
   onOpenSettings: () => void;
   onOpenQuickJump: () => void;
   onOpenNdi: () => void;
+  onOpenFeedback: () => void;
   onCheckUpdates: () => void;
   ndiStatus: NdiStatusSnapshot | null;
   updateAvailable: boolean;
@@ -45,6 +47,7 @@ export function TopBar({
   onOpenSettings,
   onOpenQuickJump,
   onOpenNdi,
+  onOpenFeedback,
   onCheckUpdates,
   ndiStatus,
   updateAvailable,
@@ -108,8 +111,12 @@ export function TopBar({
     try {
       const summary = await importServiceBundle(file);
       await reloadAll();
+      const presPart =
+        summary.presentationsImported > 0
+          ? `, ${summary.presentationsImported} presentation(s)`
+          : '';
       pushToast(
-        `Imported ${summary.playlistsImported} service(s), ${summary.songsImported} song(s), ${summary.noticeDecksImported} notice deck(s), ${summary.mediaImported} new media (${summary.mediaDeduplicated} reused).`,
+        `Imported ${summary.playlistsImported} service(s), ${summary.songsImported} song(s), ${summary.noticeDecksImported} notice deck(s)${presPart}, ${summary.mediaImported} new media (${summary.mediaDeduplicated} reused).`,
         'success',
         5500,
       );
@@ -319,6 +326,16 @@ export function TopBar({
           {updateAvailable && (
             <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-emerald-400" />
           )}
+        </button>
+
+        {/* Bug Report & Feature Request Button */}
+        <button
+          type="button"
+          onClick={onOpenFeedback}
+          className="shrink-0 rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 transition hover:border-zinc-700 hover:text-rose-300"
+          title="Report a Bug (with App Data) or Request a Feature"
+        >
+          <Bug className="h-4 w-4" />
         </button>
 
         <button

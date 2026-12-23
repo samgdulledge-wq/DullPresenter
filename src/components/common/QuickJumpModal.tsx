@@ -1,4 +1,4 @@
-import { Film, LayoutGrid, Music, Search, X } from 'lucide-react';
+import { Film, LayoutGrid, Music, Presentation, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLibraryStore } from '../../store/useLibraryStore';
 
@@ -10,6 +10,7 @@ interface QuickJumpModalProps {
 export function QuickJumpModal({ open, onClose }: QuickJumpModalProps) {
   const songs = useLibraryStore((s) => s.songs);
   const noticeDecks = useLibraryStore((s) => s.noticeDecks);
+  const presentations = useLibraryStore((s) => s.presentations);
   const mediaAssets = useLibraryStore((s) => s.mediaAssets);
   const setSelectedItem = useLibraryStore((s) => s.setSelectedItem);
   const setActiveMode = useLibraryStore((s) => s.setActiveMode);
@@ -30,7 +31,7 @@ export function QuickJumpModal({ open, onClose }: QuickJumpModalProps) {
     const q = query.trim().toLowerCase();
     const list: {
       key: string;
-      kind: 'song' | 'notice-deck' | 'video';
+      kind: 'song' | 'notice-deck' | 'presentation' | 'video';
       id: string;
       title: string;
       subtitle: string;
@@ -60,6 +61,18 @@ export function QuickJumpModal({ open, onClose }: QuickJumpModalProps) {
       }
     }
 
+    for (const p of presentations) {
+      if (!q || p.title.toLowerCase().includes(q)) {
+        list.push({
+          key: `pres:${p.id}`,
+          kind: 'presentation',
+          id: p.id,
+          title: p.title,
+          subtitle: `PowerPoint • ${p.slides.length} slides`,
+        });
+      }
+    }
+
     for (const m of mediaAssets) {
       if (m.category === 'foreground-video' && (!q || m.name.toLowerCase().includes(q))) {
         list.push({
@@ -73,7 +86,7 @@ export function QuickJumpModal({ open, onClose }: QuickJumpModalProps) {
     }
 
     return list.slice(0, 14);
-  }, [songs, noticeDecks, mediaAssets, query]);
+  }, [songs, noticeDecks, presentations, mediaAssets, query]);
 
   if (!open) return null;
 
@@ -144,6 +157,8 @@ export function QuickJumpModal({ open, onClose }: QuickJumpModalProps) {
                   <Music className="h-4 w-4 shrink-0 text-sky-400" />
                 ) : item.kind === 'notice-deck' ? (
                   <LayoutGrid className="h-4 w-4 shrink-0 text-emerald-400" />
+                ) : item.kind === 'presentation' ? (
+                  <Presentation className="h-4 w-4 shrink-0 text-violet-400" />
                 ) : (
                   <Film className="h-4 w-4 shrink-0 text-amber-400" />
                 )}

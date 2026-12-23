@@ -4,6 +4,7 @@ import type {
   LyricTheme,
   MediaAsset,
   NoticeDeck,
+  PresentationDeck,
   ServicePlaylist,
   Song,
 } from '../types/models';
@@ -24,6 +25,7 @@ export interface MediaBlobRecord {
 class DullPresenterDB extends Dexie {
   songs!: Table<Song, string>;
   noticeDecks!: Table<NoticeDeck, string>;
+  presentations!: Table<PresentationDeck, string>;
   playlists!: Table<ServicePlaylist, string>;
   themes!: Table<LyricTheme, string>;
   mediaAssets!: Table<MediaAsset, string>;
@@ -35,6 +37,16 @@ class DullPresenterDB extends Dexie {
     this.version(1).stores({
       songs: 'id, title, updatedAt',
       noticeDecks: 'id, title, updatedAt',
+      playlists: 'id, title, serviceDate, updatedAt',
+      themes: 'id, name, updatedAt',
+      mediaAssets: 'id, name, category, contentHash, createdAt',
+      mediaBlobs: 'id',
+      settings: 'id',
+    });
+    this.version(2).stores({
+      songs: 'id, title, updatedAt',
+      noticeDecks: 'id, title, updatedAt',
+      presentations: 'id, title, updatedAt',
       playlists: 'id, title, serviceDate, updatedAt',
       themes: 'id, name, updatedAt',
       mediaAssets: 'id, name, category, contentHash, createdAt',

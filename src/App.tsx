@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { QuickJumpModal } from './components/common/QuickJumpModal';
 import { ToastContainer } from './components/common/ToastContainer';
 import { DisplaySettingsModal } from './components/operator/DisplaySettingsModal';
+import { FeedbackModal } from './components/operator/FeedbackModal';
 import { LeftSidebar } from './components/operator/LeftSidebar';
 import { MediaBin } from './components/operator/MediaBin';
 import { NdiPanelModal } from './components/operator/NdiPanelModal';
@@ -64,6 +65,7 @@ function OperatorConsole() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [ndiOpen, setNdiOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [ndiStatus, setNdiStatus] = useState<NdiStatusSnapshot | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
@@ -211,6 +213,7 @@ function OperatorConsole() {
           stepLiveSlide(1, {
             songs: lib.songs,
             noticeDecks: lib.noticeDecks,
+            presentations: lib.presentations,
             themes: lib.themes,
             mediaAssets: lib.mediaAssets,
           });
@@ -219,6 +222,7 @@ function OperatorConsole() {
           stepLiveSlide(-1, {
             songs: lib.songs,
             noticeDecks: lib.noticeDecks,
+            presentations: lib.presentations,
             themes: lib.themes,
             mediaAssets: lib.mediaAssets,
           });
@@ -247,6 +251,7 @@ function OperatorConsole() {
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenQuickJump={() => setQuickJumpOpen(true)}
         onOpenNdi={() => setNdiOpen(true)}
+        onOpenFeedback={() => setFeedbackOpen(true)}
         onCheckUpdates={() => void handleCheckUpdates()}
         ndiStatus={ndiStatus}
         updateAvailable={
@@ -275,6 +280,7 @@ function OperatorConsole() {
       </div>
 
       <DisplaySettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <NdiPanelModal
         open={ndiOpen}
         onClose={() => setNdiOpen(false)}

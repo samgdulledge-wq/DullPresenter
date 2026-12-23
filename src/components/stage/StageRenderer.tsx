@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { syncBus } from '../../sync/broadcastSync';
 import type {
   ActiveBackgroundState,
   ActiveForegroundVideoState,
+  ActiveSlideState,
   LiveOutputState,
+  SlideTransitionSpec,
   VideoTelemetry,
 } from '../../types/models';
 import { MediaBackground, useMediaUrl } from './MediaAssetView';
@@ -16,54 +18,181 @@ interface DoubleBufferState<T> {
   active: 'a' | 'b';
   slotA: T | null;
   slotB: T | null;
+  transitionRevision: number;
+  transitionSpec: SlideTransitionSpec;
+}
+
+function resolveSlideTransition(
+  incoming: ActiveSlideState | null,
+  fallbackMs: number,
+): SlideTransitionSpec {
+  if (
+    incoming &&
+    (incoming.kind === 'presentation' || incoming.kind === 'notice') &&
+    incoming.slide.transition
+  ) {
+    return incoming.slide.transition;
+  }
+  return { type: fallbackMs <= 0 ? 'cut' : 'fade', durationMs: fallbackMs };
+}
+
+function slideSlotTransitionStyle(
+  isIncoming: boolean,
+  spec: SlideTransitionSpec,
+  inTransition: boolean,
+): CSSProperties {
+  const dur = Math.max(0, spec.durationMs);
+  if (!inTransition || spec.type === 'cut' || dur === 0) {
+    return {
+      opacity: isIncoming ? 1 : 0,
+      zIndex: isIncoming ? 2 : 1,
+    };
+  }
+
+  const timing = 'cubic-bezier(0.25, 0.8, 0.25, 1)';
+  const base: CSSProperties = {
+    zIndex: isIncoming ? 2 : 1,
+    animationDuration: `${dur}ms`,
+    animationTimingFunction: timing,
+    animationFillMode: 'both',
+  };
+
+  switch (spec.type) {
+    case 'push-left':
+      return {
+        ...base,
+        animationName: isIncoming ? 'dp-slide-push-left-in' : 'dp-slide-push-left-out',
+      };
+    case 'push-right':
+      return {
+        ...base,
+        animationName: isIncoming ? 'dp-slide-push-right-in' : 'dp-slide-push-right-out',
+      };
+    case 'push-up':
+      return {
+        ...base,
+        animationName: isIncoming ? 'dp-slide-push-up-in' : 'dp-slide-push-up-out',
+      };
+    case 'push-down':
+      return {
+        ...base,
+        animationName: isIncoming ? 'dp-slide-push-down-in' : 'dp-slide-push-down-out',
+      };
+    case 'cover-left':
+      return isIncoming
+        ? { ...base, animationName: 'dp-slide-push-left-in' }
+        : { zIndex: 1, opacity: 1 };
+    case 'cover-right':
+      return isIncoming
+        ? { ...base, animationName: 'dp-slide-push-right-in' }
+        : { zIndex: 1, opacity: 1 };
+    case 'cover-up':
+      return isIncoming
+        ? { ...base, animationName: 'dp-slide-push-up-in' }
+        : { zIndex: 1, opacity: 1 };
+    case 'cover-down':
+      return isIncoming
+        ? { ...base, animationName: 'dp-slide-push-down-in' }
+        : { zIndex: 1, opacity: 1 };
+    case 'wipe-left':
+      return isIncoming
+        ? { ...base, animationName: 'dp-slide-wipe-left-in' }
+        : { zIndex: 1, opacity: 1 };
+    case 'wipe-right':
+      return isIncoming
+        ? { ...base, animationName: 'dp-slide-wipe-right-in' }
+        : { zIndex: 1, opacity: 1 };
+    case 'wipe-up':
+      return isIncoming
+        ? { ...base, animationName: 'dp-slide-wipe-up-in' }
+        : { zIndex: 1, opacity: 1 };
+    case 'wipe-down':
+      return isIncoming
+        ? { ...base, animationName: 'dp-slide-wipe-down-in' }
+        : { zIndex: 1, opacity: 1 };
+    case 'split':
+      return isIncoming
+        ? { ...base, animationName: 'dp-slide-split-in' }
+        : { zIndex: 1, opacity: 1 };
+    case 'zoom':
+      return {
+        ...base,
+        animationName: isIncoming ? 'dp-slide-zoom-in' : 'dp-slide-zoom-out',
+      };
+    case 'fade':
+    default:
+      return {
+        ...base,
+        animationName: isIncoming ? 'dp-slide-fade-in' : 'dp-slide-fade-out',
+      };
+  }
 }
 
 function useDoubleBufferedCrossfade<T extends { key: string }>(
   incoming: T | null,
-  transitionMs: number,
-): DoubleBufferState<T> {
+  transitionSpec: SlideTransitionSpec,
+): DoubleBufferState<T> & { inTransition: boolean } {
   const [buf, setBuf] = useState<DoubleBufferState<T>>({
     active: 'a',
     slotA: incoming,
     slotB: null,
+    transitionRevision: 0,
+    transitionSpec,
   });
+  const [inTransition, setInTransition] = useState(false);
 
   const activeKeyRef = useRef<string | null>(incoming?.key ?? null);
 
   useEffect(() => {
     const nextKey = incoming?.key ?? null;
     if (nextKey === activeKeyRef.current) {
-      // Update payload in place if key is unchanged (e.g. minor metadata tweak)
+      // Same slide key (e.g., buildStep incremented on a PowerPoint slide) -> update in place
       setBuf((prev) =>
-        prev.active === 'a'
-          ? { ...prev, slotA: incoming }
-          : { ...prev, slotB: incoming },
+        prev.active === 'a' ? { ...prev, slotA: incoming } : { ...prev, slotB: incoming },
       );
       return;
     }
 
     activeKeyRef.current = nextKey;
+    const dur = transitionSpec.type === 'cut' ? 0 : transitionSpec.durationMs;
 
     setBuf((prev) => {
       if (prev.active === 'a') {
-        return { active: 'b', slotA: prev.slotA, slotB: incoming };
+        return {
+          active: 'b',
+          slotA: prev.slotA,
+          slotB: incoming,
+          transitionRevision: prev.transitionRevision + 1,
+          transitionSpec,
+        };
       }
-      return { active: 'a', slotA: incoming, slotB: prev.slotB };
+      return {
+        active: 'a',
+        slotA: incoming,
+        slotB: prev.slotB,
+        transitionRevision: prev.transitionRevision + 1,
+        transitionSpec,
+      };
     });
 
-    const cleanupMs = Math.max(80, transitionMs + 90);
+    if (dur > 0) {
+      setInTransition(true);
+    } else {
+      setInTransition(false);
+    }
+
+    const cleanupMs = Math.max(40, dur + 80);
     const timer = window.setTimeout(() => {
+      setInTransition(false);
       setBuf((prev) =>
-        prev.active === 'a'
-          ? { ...prev, slotB: null }
-          : { ...prev, slotA: null },
+        prev.active === 'a' ? { ...prev, slotB: null } : { ...prev, slotA: null },
       );
     }, cleanupMs);
 
     return () => window.clearTimeout(timer);
-  }, [incoming, transitionMs]);
+  }, [incoming, transitionSpec.type, transitionSpec.durationMs]);
 
-  return buf;
+  return { ...buf, inTransition };
 }
 
 function BackgroundSlotView({
@@ -129,7 +258,6 @@ function ForegroundVideoLayer({
         .play()
         .then(() => onAudioUnlockChange?.(!vid.muted))
         .catch(() => {
-          // Autoplay with audio was blocked; fall back to muted play so picture is never frozen
           vid.muted = true;
           onAudioUnlockChange?.(false);
           void vid.play().catch(() => {});
@@ -181,7 +309,6 @@ function ForegroundVideoLayer({
           if (!muted) vid.muted = msg.value === 0;
         }
       } else if (!authoritative && msg.type === 'VIDEO_TELEMETRY') {
-        // Keep muted operator preview gently synced to authoritative Audience video
         if (msg.telemetry.mediaId === fg.mediaId) {
           const drift = Math.abs(vid.currentTime - msg.telemetry.currentTime);
           if (drift > 0.65 && Number.isFinite(msg.telemetry.currentTime)) {
@@ -239,7 +366,7 @@ function ForegroundVideoLayer({
             onEnded?.(fg.mediaId, fg.endAction);
           }
         }}
-        className="h-full w-full object-contain bg-black"
+        className="h-full w-full bg-black object-contain"
       />
     </div>
   );
@@ -290,8 +417,16 @@ export function StageRenderer({
   }, []);
 
   const transitionMs = staticPreview ? 0 : live.transitionMs;
-  const bgBuf = useDoubleBufferedCrossfade(live.background, transitionMs);
-  const slideBuf = useDoubleBufferedCrossfade(live.slide, transitionMs);
+  const bgSpec: SlideTransitionSpec = {
+    type: transitionMs <= 0 ? 'cut' : 'fade',
+    durationMs: transitionMs,
+  };
+  const slideSpec = staticPreview
+    ? { type: 'cut' as const, durationMs: 0 }
+    : resolveSlideTransition(live.slide, transitionMs);
+
+  const bgBuf = useDoubleBufferedCrossfade(live.background, bgSpec);
+  const slideBuf = useDoubleBufferedCrossfade(live.slide, slideSpec);
 
   return (
     <div
@@ -338,30 +473,32 @@ export function StageRenderer({
           )}
         </div>
 
-        {/* Layer 2: Double-Buffered Slide / Lyrics / Notice Layer */}
+        {/* Layer 2: Double-Buffered Slide / Lyrics / Notice / PowerPoint Presentation Layer */}
         <div className="absolute inset-0 z-20 overflow-hidden">
           {slideBuf.slotA && (
             <div
+              key={`slotA-${slideBuf.slotA.key}`}
               className="absolute inset-0"
-              style={{
-                opacity: slideBuf.active === 'a' ? 1 : 0,
-                zIndex: slideBuf.active === 'a' ? 2 : 1,
-                transition: `opacity ${transitionMs}ms ease-in-out`,
-              }}
+              style={slideSlotTransitionStyle(
+                slideBuf.active === 'a',
+                slideBuf.transitionSpec,
+                slideBuf.inTransition,
+              )}
             >
-              <SlideContentView slide={slideBuf.slotA} />
+              <SlideContentView slide={slideBuf.slotA} staticPreview={staticPreview} />
             </div>
           )}
           {slideBuf.slotB && (
             <div
+              key={`slotB-${slideBuf.slotB.key}`}
               className="absolute inset-0"
-              style={{
-                opacity: slideBuf.active === 'b' ? 1 : 0,
-                zIndex: slideBuf.active === 'b' ? 2 : 1,
-                transition: `opacity ${transitionMs}ms ease-in-out`,
-              }}
+              style={slideSlotTransitionStyle(
+                slideBuf.active === 'b',
+                slideBuf.transitionSpec,
+                slideBuf.inTransition,
+              )}
             >
-              <SlideContentView slide={slideBuf.slotB} />
+              <SlideContentView slide={slideBuf.slotB} staticPreview={staticPreview} />
             </div>
           )}
         </div>

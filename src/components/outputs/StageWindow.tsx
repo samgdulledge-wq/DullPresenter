@@ -71,7 +71,13 @@ export function StageDisplayView({ live, videoTelemetry, compact = false }: Stag
       ? `${live.slide.songTitle} — ${live.slide.sectionLabel} (${live.slide.slideIndex + 1}/${live.slide.totalSlides})`
       : live.slide?.kind === 'notice'
         ? `${live.slide.deckTitle} — ${live.slide.slide.name} (${live.slide.slideIndex + 1}/${live.slide.totalSlides})`
-        : 'STANDBY (SCREEN BLANK)';
+        : live.slide?.kind === 'presentation'
+          ? `${live.slide.deckTitle} — Slide ${live.slide.slideIndex + 1}/${live.slide.totalSlides}${
+              live.slide.maxBuildStep > 0
+                ? ` • Step ${live.slide.buildStep}/${live.slide.maxBuildStep}`
+                : ''
+            }`
+          : 'STANDBY (SCREEN BLANK)';
 
   const remainingVideo =
     live.foregroundVideo && videoTelemetry.duration > 0
@@ -174,21 +180,29 @@ export function StageDisplayView({ live, videoTelemetry, compact = false }: Stag
           >
             {live.slide.text}
           </div>
-        ) : live.slide?.kind === 'notice' ? (
+        ) : live.slide?.kind === 'notice' || live.slide?.kind === 'presentation' ? (
           <div className="overflow-hidden text-center">
-            <div className={`truncate font-bold text-sky-300 ${compact ? 'text-[11px] leading-tight' : 'text-4xl'}`}>
-              Notice: {live.slide.slide.name}
+            <div
+              className={`truncate font-bold ${
+                live.slide.kind === 'presentation' ? 'text-violet-300' : 'text-sky-300'
+              } ${compact ? 'text-[11px] leading-tight' : 'text-4xl'}`}
+            >
+              {live.slide.kind === 'presentation'
+                ? live.slide.slide.name
+                : `Notice: ${live.slide.slide.name}`}
             </div>
             <div
-              className={`text-zinc-400 ${
-                compact ? 'mt-0.5 line-clamp-2 text-[9px] leading-tight' : 'mt-3 text-2xl'
+              className={`whitespace-pre-wrap text-zinc-300 ${
+                compact ? 'mt-0.5 line-clamp-2 text-[9px] leading-tight' : 'mt-3 line-clamp-5 text-2xl'
               }`}
             >
-              {live.slide.slide.elements
-                .filter((e) => e.type === 'text')
-                .map((e) => (e.type === 'text' ? e.text : ''))
-                .join(' • ')
-                .slice(0, 160) || 'Graphic / Image Notice Slide'}
+              {live.slide.slide.notes
+                ? `Notes: ${live.slide.slide.notes}`
+                : live.slide.slide.elements
+                    .filter((e) => e.type === 'text')
+                    .map((e) => (e.type === 'text' ? e.text : ''))
+                    .join(' • ')
+                    .slice(0, 220) || 'Graphic / Image Slide'}
             </div>
           </div>
         ) : (

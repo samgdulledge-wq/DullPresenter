@@ -2,16 +2,18 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
+  FileUp,
   Film,
   GripVertical,
   LayoutGrid,
   ListMusic,
   Music,
   Plus,
+  Presentation,
   Search,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { useToastStore } from '../../store/useToastStore';
 import type { PlaylistItemType } from '../../types/models';
@@ -19,6 +21,7 @@ import type { PlaylistItemType } from '../../types/models';
 export function LeftSidebar() {
   const songs = useLibraryStore((s) => s.songs);
   const noticeDecks = useLibraryStore((s) => s.noticeDecks);
+  const presentations = useLibraryStore((s) => s.presentations);
   const playlists = useLibraryStore((s) => s.playlists);
   const mediaAssets = useLibraryStore((s) => s.mediaAssets);
   const activePlaylistId = useLibraryStore((s) => s.activePlaylistId);
@@ -32,6 +35,8 @@ export function LeftSidebar() {
   const deleteSong = useLibraryStore((s) => s.deleteSong);
   const createNoticeDeck = useLibraryStore((s) => s.createNoticeDeck);
   const deleteNoticeDeck = useLibraryStore((s) => s.deleteNoticeDeck);
+  const importPowerPointFiles = useLibraryStore((s) => s.importPowerPointFiles);
+  const deletePresentation = useLibraryStore((s) => s.deletePresentation);
   const createPlaylist = useLibraryStore((s) => s.createPlaylist);
   const savePlaylist = useLibraryStore((s) => s.savePlaylist);
   const deletePlaylist = useLibraryStore((s) => s.deletePlaylist);
@@ -41,13 +46,15 @@ export function LeftSidebar() {
 
   const pushToast = useToastStore((s) => s.push);
 
-  const [libTab, setLibTab] = useState<'songs' | 'notices' | 'videos'>('songs');
+  const [libTab, setLibTab] = useState<'songs' | 'notices' | 'presentations' | 'videos'>('songs');
   const [search, setSearch] = useState('');
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [creatingPlaylist, setCreatingPlaylist] = useState(false);
   const [newPlaylistTitle, setNewPlaylistTitle] = useState('');
   const [creatingItem, setCreatingItem] = useState<'song' | 'notice' | null>(null);
   const [newItemTitle, setNewItemTitle] = useState('');
+  const [importingPptx, setImportingPptx] = useState(false);
+  const pptxInputRef = useRef<HTMLInputElement | null>(null);
 
   const activePlaylist = playlists.find((p) => p.id === activePlaylistId) ?? null;
   const fgVideos = mediaAssets.filter((m) => m.category === 'foreground-video');
@@ -57,7 +64,33 @@ export function LeftSidebar() {
     (s) => !q || s.title.toLowerCase().includes(q) || s.artist?.toLowerCase().includes(q),
   );
   const filteredDecks = noticeDecks.filter((d) => !q || d.title.toLowerCase().includes(q));
+  const filteredPresentations = presentations.filter((p) => !q || p.title.toLowerCase().includes(q));
   const filteredVideos = fgVideos.filter((v) => !q || v.name.toLowerCase().includes(q));
+
+  const handleImportPptx = async (files: File[]) => {
+    if (files.length === 0) return;
+    setImportingPptx(true);
+    try {
+      const imported = await importPowerPointFiles(files);
+      if (imported.length === 0) {
+        pushToast('Please select valid Microsoft PowerPoint (.pptx) files.', 'warning');
+      } else {
+        const totalSlides = imported.reduce((acc, r) => acc + r.slideCount, 0);
+        const totalTrans = imported.reduce((acc, r) => acc + r.transitionCount, 0);
+        const totalAnims = imported.reduce((acc, r) => acc + r.animationCount, 0);
+        setLibTab('presentations');
+        pushToast(
+          `Imported ${imported.length} PowerPoint deck${imported.length === 1 ? '' : 's'} (${totalSlides} slides, ${totalTrans} transitions, ${totalAnims} animations).`,
+          'success',
+          5000,
+        );
+      }
+    } catch (err) {
+      pushToast(`PowerPoint import failed: ${(err as Error).message}`, 'error', 5500);
+    } finally {
+      setImportingPptx(false);
+    }
+  };
 
   const handleQuickAddToPlaylist = async (type: PlaylistItemType, refId: string, label: string) => {
     let targetPlId = activePlaylistId;
@@ -108,6 +141,15 @@ export function LeftSidebar() {
         color: 'text-emerald-400',
       };
     }
+    if (type === 'presentation') {
+      const p = presentations.find((x) => x.id === refId);
+      return {
+        title: p?.title ?? '(Deleted Presentation)',
+        sub: p ? `PowerPoint • ${p.slides.length} slides` : 'Presentation',
+        icon: Presentation,
+        color: 'text-violet-400',
+      };
+    }
     const v = mediaAssets.find((x) => x.id === refId);
     return {
       title: v?.name ?? '(Missing Video)',
@@ -126,7 +168,7 @@ export function LeftSidebar() {
             Library
           </span>
           <div className="flex items-center gap-1">
-            {libTab !== 'videos' && (
+            {(libTab === 'songs' || libTab === 'notices') && (
               <button
                 type="button"
                 onClick={() => {
@@ -139,11 +181,34 @@ export function LeftSidebar() {
                 {libTab === 'songs' ? 'Song' : 'Deck'}
               </button>
             )}
+            {libTab === 'presentations' && (
+              <button
+                type="button"
+                disabled={importingPptx}
+                onClick={() => pptxInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-md bg-violet-600 px-2 py-0.5 text-[11px] font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
+              >
+                <FileUp className="h-3 w-3" />
+                {importingPptx ? 'Importing...' : 'Import .pptx'}
+              </button>
+            )}
+            <input
+              ref={pptxInputRef}
+              type="file"
+              multiple
+              accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+              className="hidden"
+              onChange={(e) => {
+                const files = e.target.files ? Array.from(e.target.files) : [];
+                if (files.length > 0) void handleImportPptx(files);
+                e.target.value = '';
+              }}
+            />
           </div>
         </div>
 
-        {/* Library Tabs */}
-        <div className="mx-3 mb-2 grid grid-cols-3 rounded-lg bg-zinc-900 p-0.5 text-[11px]">
+        {/* Library Tabs (2x2 clean grid so Presentations always fits without truncation) */}
+        <div className="mx-3 mb-2 grid grid-cols-2 gap-0.5 rounded-lg bg-zinc-900 p-0.5 text-[11px]">
           <button
             type="button"
             onClick={() => setLibTab('songs')}
@@ -163,6 +228,17 @@ export function LeftSidebar() {
             }`}
           >
             Notices ({noticeDecks.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setLibTab('presentations')}
+            className={`rounded-md py-1 font-medium transition ${
+              libTab === 'presentations'
+                ? 'bg-zinc-800 text-violet-300'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            Presentations ({presentations.length})
           </button>
           <button
             type="button"
@@ -317,6 +393,88 @@ export function LeftSidebar() {
                 </div>
               );
             })}
+
+          {libTab === 'presentations' && (
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const files = Array.from(e.dataTransfer.files).filter((f) =>
+                  /\.pptx$/i.test(f.name),
+                );
+                if (files.length > 0) void handleImportPptx(files);
+              }}
+              className="min-h-full"
+            >
+              {filteredPresentations.length === 0 ? (
+                <button
+                  type="button"
+                  disabled={importingPptx}
+                  onClick={() => pptxInputRef.current?.click()}
+                  className="mt-1 flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-800 p-5 text-center text-[11px] text-zinc-400 transition hover:border-violet-500/60 hover:text-zinc-200"
+                >
+                  <FileUp className="h-5 w-5 text-violet-400" />
+                  <span className="font-medium">Import PowerPoint (.pptx)</span>
+                  <span className="text-[10px] text-zinc-500">
+                    Keeps slide transitions, build animations &amp; speaker notes
+                  </span>
+                </button>
+              ) : (
+                filteredPresentations.map((pres) => {
+                  const selected =
+                    selectedItem?.kind === 'presentation' &&
+                    selectedItem.id === pres.id &&
+                    !selectedItem.playlistItemId;
+                  return (
+                    <div
+                      key={pres.id}
+                      onClick={() => {
+                        setSelectedItem({ kind: 'presentation', id: pres.id });
+                        setActiveMode('show');
+                      }}
+                      className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition ${
+                        selected
+                          ? 'bg-violet-500/20 text-violet-100 ring-1 ring-violet-500/40'
+                          : 'text-zinc-300 hover:bg-zinc-900'
+                      }`}
+                    >
+                      <Presentation className="h-3.5 w-3.5 shrink-0 text-violet-400" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{pres.title}</div>
+                        <div className="text-[10px] text-zinc-500">
+                          {pres.slides.length} slide{pres.slides.length === 1 ? '' : 's'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleQuickAddToPlaylist('presentation', pres.id, pres.title);
+                        }}
+                        className="rounded p-0.5 text-zinc-500 opacity-0 transition hover:bg-zinc-800 hover:text-amber-400 group-hover:opacity-100"
+                        title="Add to active Service Playlist"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (window.confirm(`Delete presentation "${pres.title}"?`)) {
+                            void deletePresentation(pres.id);
+                          }
+                        }}
+                        className="rounded p-0.5 text-zinc-500 opacity-0 transition hover:bg-zinc-800 hover:text-rose-400 group-hover:opacity-100"
+                        title="Delete presentation"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
 
           {libTab === 'videos' &&
             (filteredVideos.length === 0 ? (

@@ -9,6 +9,8 @@ import type {
   LyricTheme,
   MediaAsset,
   NoticeDeck,
+  NoticeSlide,
+  PresentationDeck,
   ServicePlaylist,
   Song,
 } from '../types/models';
@@ -24,6 +26,7 @@ export interface BundleManifest {
   playlists: ServicePlaylist[];
   songs: Song[];
   noticeDecks: NoticeDeck[];
+  presentations?: PresentationDeck[];
   themes: LyricTheme[];
   mediaAssets: MediaAsset[];
   mediaFileMap: Record<string, string>; // mediaId -> relative path inside zip
@@ -33,13 +36,14 @@ export interface BundleImportSummary {
   playlistsImported: number;
   songsImported: number;
   noticeDecksImported: number;
+  presentationsImported: number;
   themesImported: number;
   mediaImported: number;
   mediaDeduplicated: number;
 }
 
-function collectMediaIdsFromNoticeDeck(deck: NoticeDeck, out: Set<string>): void {
-  for (const slide of deck.slides) {
+function collectMediaIdsFromSlides(slides: NoticeSlide[], out: Set<string>): void {
+  for (const slide of slides) {
     if (slide.background.mediaId) {
       out.add(slide.background.mediaId);
     }
@@ -72,6 +76,7 @@ export async function exportServiceBundle(playlistId: string): Promise<{
 
   const songIds = new Set<string>();
   const deckIds = new Set<string>();
+  const presIds = new Set<string>();
   const themeIds = new Set<string>();
   const mediaIds = new Set<string>();
 
@@ -83,6 +88,8 @@ export async function exportServiceBundle(playlistId: string): Promise<{
       songIds.add(item.refId);
     } else if (item.type === 'notice-deck') {
       deckIds.add(item.refId);
+    } else if (item.type === 'presentation') {
+      presIds.add(item.refId);
     } else if (item.type === 'video') {
       mediaIds.add(item.refId);
     }
@@ -98,7 +105,14 @@ export async function exportServiceBundle(playlistId: string): Promise<{
     (d): d is NoticeDeck => Boolean(d),
   );
   for (const deck of noticeDecks) {
-    collectMediaIdsFromNoticeDeck(deck, mediaIds);
+    collectMediaIdsFromSlides(deck.slides, mediaIds);
+  }
+
+  const presentations = (await db.presentations.bulkGet(Array.from(presIds))).filter(
+    (p): p is PresentationDeck => Boolean(p),
+  );
+  for (const pres of presentations) {
+    collectMediaIdsFromSlides(pres.slides, mediaIds);
   }
 
   const themes = (await db.themes.bulkGet(Array.from(themeIds))).filter(
@@ -113,6 +127,7 @@ export async function exportServiceBundle(playlistId: string): Promise<{
     playlists: [playlist],
     songs,
     noticeDecks,
+    presentations,
     themes,
     mediaAssets,
   });
@@ -138,10 +153,11 @@ export async function exportFullLibraryBackup(): Promise<{
   filename: string;
   mediaCount: number;
 }> {
-  const [playlists, songs, noticeDecks, themes, mediaAssets] = await Promise.all([
+  const [playlists, songs, noticeDecks, presentations, themes, mediaAssets] = await Promise.all([
     db.playlists.toArray(),
     db.songs.toArray(),
     db.noticeDecks.toArray(),
+    db.presentations.toArray(),
     db.themes.toArray(),
     db.mediaAssets.toArray(),
   ]);
@@ -151,6 +167,7 @@ export async function exportFullLibraryBackup(): Promise<{
     playlists,
     songs,
     noticeDecks,
+    presentations,
     themes,
     mediaAssets,
   });
@@ -168,6 +185,7 @@ async function buildZipFromEntities(input: {
   playlists: ServicePlaylist[];
   songs: Song[];
   noticeDecks: NoticeDeck[];
+  presentations: PresentationDeck[];
   themes: LyricTheme[];
   mediaAssets: MediaAsset[];
 }): Promise<{ blob: Blob; mediaCount: number }> {
@@ -195,6 +213,7 @@ async function buildZipFromEntities(input: {
     playlists: input.playlists,
     songs: input.songs,
     noticeDecks: input.noticeDecks,
+    presentations: input.presentations,
     themes: input.themes,
     mediaAssets: input.mediaAssets,
     mediaFileMap,
@@ -233,6 +252,7 @@ export async function importServiceBundle(file: Blob): Promise<BundleImportSumma
     playlistsImported: 0,
     songsImported: 0,
     noticeDecksImported: 0,
+    presentationsImported: 0,
     themesImported: 0,
     mediaImported: 0,
     mediaDeduplicated: 0,
@@ -310,6 +330,28 @@ export async function importServiceBundle(file: Blob): Promise<BundleImportSumma
     };
     await db.noticeDecks.put(updatedDeck);
     summary.noticeDecksImported++;
+  }
+
+  // Upsert presentations with remapped media IDs
+  for (const pres of manifest.presentations ?? []) {
+    const updatedPres: PresentationDeck = {
+      ...pres,
+      slides: pres.slides.map((s) => ({
+        ...s,
+        background: {
+          ...s.background,
+          mediaId: remapMedia(s.background.mediaId),
+          value: s.background.mediaId
+            ? (remapMedia(s.background.mediaId) ?? s.background.value)
+            : s.background.value,
+        },
+        elements: s.elements.map((el) =>
+          el.type === 'image' ? { ...el, mediaId: remapMedia(el.mediaId) ?? el.mediaId } : el,
+        ),
+      })),
+    };
+    await db.presentations.put(updatedPres);
+    summary.presentationsImported++;
   }
 
   // Upsert playlists with remapped media IDs

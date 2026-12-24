@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.1.1';
+export const APP_VERSION = '1.1.2';
 export const GITHUB_REPO_SLUG = 'samgdulledge-wq/DullPresenter';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO_SLUG}`;
 export const DEFAULT_UPDATE_FEED_URL = `https://api.github.com/repos/${GITHUB_REPO_SLUG}/releases/latest`;

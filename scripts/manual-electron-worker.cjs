@@ -405,16 +405,10 @@ async function run() {
     })()`);
     await sleep(300);
 
-    // 1. Select "Amazing Grace" in the Left Sidebar Library, then trigger Verse 1 Slide 1 LIVE!
+    // 1. Keep the default ProPresenter-style Continuous Event View (Weekly Church Notices stacked
+    // directly above Amazing Grace) and click Verse 1 Slide 1 LIVE!
     await operatorWin.webContents.executeJavaScript(`(() => {
-      const spans = Array.from(document.querySelectorAll('aside span'));
-      const songSpan = spans.find((el) => (el.textContent || '').trim() === 'Amazing Grace');
-      if (songSpan) songSpan.click();
-    })()`);
-    await sleep(600);
-
-    await operatorWin.webContents.executeJavaScript(`(() => {
-      const cards = Array.from(document.querySelectorAll('main [role="button"], main button'));
+      const cards = Array.from(document.querySelectorAll('main [role="button"], main div.cursor-pointer, main button'));
       const lyricCard = cards.find((b) => /Amazing grace, how sweet/i.test(b.textContent || ''));
       if (lyricCard) lyricCard.click();
     })()`);

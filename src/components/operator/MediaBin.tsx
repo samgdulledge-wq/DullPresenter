@@ -19,6 +19,7 @@ import { useLibraryStore } from '../../store/useLibraryStore';
 import { useLiveStore } from '../../store/useLiveStore';
 import { useToastStore } from '../../store/useToastStore';
 import type { MediaAsset, MediaFolder, MediaFolderAccent, MediaFolderRole } from '../../types/models';
+import { DND_MIME, setDragJson } from '../../utils/dnd';
 import { formatDuration } from '../../utils/hash';
 import { PRESET_BACKGROUNDS } from '../../utils/seedData';
 
@@ -35,6 +36,10 @@ const ACCENT_STYLES: Record<
 };
 
 function assetBelongsToFolder(asset: MediaAsset, folder: MediaFolder): boolean {
+  // PowerPoint slide media remains scoped inside its presentation and never clutters the Media Bin
+  if (asset.category === 'presentation-asset') {
+    return false;
+  }
   if (asset.folderId) {
     return asset.folderId === folder.id;
   }
@@ -429,13 +434,22 @@ export function MediaBin() {
                 <button
                   key={preset.id}
                   type="button"
+                  draggable
+                  onDragStart={(e) => {
+                    setDragJson(e.dataTransfer, DND_MIME.BACKGROUND, {
+                      backgroundId: preset.id,
+                      label: preset.name,
+                    });
+                    e.dataTransfer.effectAllowed = 'copy';
+                  }}
                   onClick={() => triggerBackground(preset.id, mediaAssets)}
-                  className={`group relative flex h-24 w-40 shrink-0 flex-col justify-end overflow-hidden rounded-lg border text-left transition ${
+                  className={`group relative flex h-24 w-40 shrink-0 cursor-grab flex-col justify-end overflow-hidden rounded-lg border text-left transition active:cursor-grabbing ${
                     isLive
                       ? 'border-amber-400 ring-2 ring-amber-400/50'
                       : 'border-zinc-800 hover:border-zinc-600'
                   }`}
                   style={{ background: preset.cssGradient }}
+                  title={`Click to send live or drag onto any Song / Notice slide to assign "${preset.name}"`}
                 >
                   <div className="bg-gradient-to-t from-black/85 via-black/40 to-transparent px-2 py-1.5">
                     <div className="truncate text-[11px] font-medium text-white">
@@ -487,8 +501,20 @@ export function MediaBin() {
                 key={asset.id}
                 draggable
                 onDragStart={(e) => {
-                  e.dataTransfer.setData('text/dp-media-id', asset.id);
-                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData(DND_MIME.MEDIA_ID, asset.id);
+                  if (isForeground) {
+                    setDragJson(e.dataTransfer, DND_MIME.LIBRARY_ITEM, {
+                      type: 'video',
+                      refId: asset.id,
+                      label: asset.name,
+                    });
+                  } else {
+                    setDragJson(e.dataTransfer, DND_MIME.BACKGROUND, {
+                      backgroundId: asset.id,
+                      label: asset.name,
+                    });
+                  }
+                  e.dataTransfer.effectAllowed = 'copyMove';
                 }}
                 onClick={() => {
                   if (isForeground) {

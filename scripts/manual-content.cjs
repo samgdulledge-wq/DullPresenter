@@ -658,12 +658,12 @@ function buildManualHtml({ version, screenshotsDir }) {
 
       <div class="cover-highlights">
         <div class="cover-card">
-          <h4>3 Synced Screens</h4>
-          <p>Operator Console, 16:9 Audience Projector, and Stage Confidence Monitor with Speaker Notes &amp; Timers.</p>
+          <h4>Instant Multi-Screen Outputs</h4>
+          <p>Borderless Cover-Display Audience &amp; Stage screens (plus Windowed mode) with Visual Mirror &amp; Speaker Notes.</p>
         </div>
         <div class="cover-card">
-          <h4>PowerPoint &amp; Notices</h4>
-          <p>Import <code>.pptx</code> decks offline with transitions &amp; click-step animations, or design notice slides built-in.</p>
+          <h4>Continuous Event &amp; PowerPoint</h4>
+          <p>Continuous ProPresenter-style Event View, drag-and-drop everywhere, built-in Notices, and offline <code>.pptx</code> decks.</p>
         </div>
         <div class="cover-card">
           <h4>Portable &amp; Auto-Updating</h4>
@@ -691,8 +691,8 @@ function buildManualHtml({ version, screenshotsDir }) {
 
     <div class="toc-grid">
       <div class="toc-item"><span class="toc-num">1</span><div><span class="toc-title">Installation &amp; Platform Setup</span><span class="toc-desc">Windows, macOS (Gatekeeper fix), and Googlebook OS PWA</span></div></div>
-      <div class="toc-item"><span class="toc-num">2</span><div><span class="toc-title">Displays, Audio Routing &amp; Settings</span><span class="toc-desc">Projectors, sound-desk video audio, Stage layouts &amp; backups</span></div></div>
-      <div class="toc-item"><span class="toc-num">3</span><div><span class="toc-title">Operator Console &amp; Stage Layouts</span><span class="toc-desc">3-layer engine, Audience Output, Classic &amp; Visual Mirror Stage</span></div></div>
+      <div class="toc-item"><span class="toc-num">2</span><div><span class="toc-title">Displays, Audio Routing &amp; Settings</span><span class="toc-desc">Cover Display vs Windowed outputs, audio routing &amp; Stage</span></div></div>
+      <div class="toc-item"><span class="toc-num">3</span><div><span class="toc-title">Continuous Event View &amp; Live Displays</span><span class="toc-desc">Full-event cue flow, drag-and-drop, 3 layers &amp; Stage Mirror</span></div></div>
       <div class="toc-item"><span class="toc-num">4</span><div><span class="toc-title">Songs, Reflow &amp; Loop Timers</span><span class="toc-desc">Section tags, arrangements &amp; universal slide/element timers</span></div></div>
       <div class="toc-item"><span class="toc-num">5</span><div><span class="toc-title">Lyric Theme Designer</span><span class="toc-desc">Fonts, sizing, shadows, outlines &amp; readable scrims</span></div></div>
       <div class="toc-item"><span class="toc-num">6</span><div><span class="toc-title">Notice Decks &amp; Visual Editor</span><span class="toc-desc">Canva bulk import, 1920×1080 slide designer &amp; Auto-Loop</span></div></div>
@@ -708,10 +708,10 @@ function buildManualHtml({ version, screenshotsDir }) {
       <div class="callout-title">Sunday Morning 5-Minute Quick Start (For Volunteers)</div>
       <ol class="step-list" style="margin-bottom:0">
         <li><strong>Extend your displays</strong> in Windows/macOS/Googlebook OS so your projector is a separate monitor (not mirrored).</li>
-        <li><strong>Launch DullPresenter</strong> and click <strong>Audience</strong> (and optionally <strong>Stage</strong>) in the top bar. If prompted, drag the output window onto the projector and press <kbd>F</kbd> for fullscreen.</li>
+        <li><strong>Launch DullPresenter</strong> and click <strong>Audience</strong> (and optionally <strong>Stage</strong>) in the top bar. With a target display assigned, outputs immediately cover that display borderlessly (or switch to <em>Windowed</em> in Settings for single-screen testing).</li>
         <li><strong>Pick today&rsquo;s service</strong> under <strong>Service Order</strong> in the bottom-left sidebar (or click <strong>Import</strong> in the top bar to load a <code>.dullpresenter.zip</code> bundle prepared at home).</li>
-        <li><strong>Click any song, notice deck, presentation, or video</strong> in the Service Order, then click the first slide in the centre grid to send it live.</li>
-        <li><strong>Step forward/back</strong> using <kbd>Space</kbd> or <kbd>→</kbd> / <kbd>←</kbd>. Press <kbd>F2</kbd> to clear lyrics while keeping the motion background flowing, or <kbd>F1</kbd> / <kbd>Esc</kbd> to fade everything to black.</li>
+        <li><strong>Scroll or click through the Continuous Event View</strong> in the centre workspace — every song, notice deck, presentation, and video flows continuously from top to bottom. Click any slide to send it live.</li>
+        <li><strong>Step seamlessly across slides &amp; cues</strong> using <kbd>Space</kbd> or <kbd>→</kbd> / <kbd>←</kbd>. Press <kbd>F2</kbd> to clear lyrics while keeping the motion background flowing, or <kbd>F1</kbd> / <kbd>Esc</kbd> to fade everything to black.</li>
       </ol>
     </div>
 
@@ -832,26 +832,25 @@ function buildManualHtml({ version, screenshotsDir }) {
       </div>
     </div>
 
-    <h2>Step 2: Assign Displays, Video Audio Output &amp; Stage Layout</h2>
+    <h2>Step 2: Assign Displays, Output Window Mode &amp; Audio Routing</h2>
     <ol class="step-list">
-      <li>Click the <strong>Settings (gear icon)</strong> in the far top-right corner of the Top Bar.</li>
-      <li>Click <strong>Detect Displays</strong> and select your projector under <strong>Audience Projector Screen</strong> and your rear monitor under <strong>Stage Confidence Monitor</strong>.</li>
-      <li>Under <strong>Video Audio Output Routing</strong>, pick the audio device wired to your church sound desk (e.g. USB audio interface, line-out jack, or HDMI audio) and click <strong>Test Sound</strong> to play a chime and verify sound reaches the mixer.</li>
-      <li>Pick your default <strong>Stage Display Layout</strong> (<em>Classic Text + Next</em>, <em>Main Screen + Next Visual</em>, <em>Full Main Screen Mirror</em>, or <em>Speaker Notes + Visuals</em>) and optional 24-hour clock.</li>
-      <li>Close Settings, then click <strong>Audience</strong> and <strong>Stage</strong> in the Top Bar.</li>
+      <li>Click <strong>Settings (gear icon)</strong> in the Top Bar and click <strong>Detect Displays</strong>.</li>
+      <li>Select your projector under <strong>Audience Projector Screen</strong> and your rear monitor under <strong>Stage Confidence Monitor</strong>. Pick <strong>Cover Display</strong> (opens immediately borderless with zero windowed flash) or <strong>Windowed</strong> (resizable framed window for single-screen prep), then click <strong>Enable / Focus</strong> (or <strong>Audience</strong> / <strong>Stage</strong> in the Top Bar).</li>
+      <li>Under <strong>Video Audio Output Routing</strong>, pick your sound-desk output (USB interface, line-out, or HDMI) and click <strong>Test Sound</strong> to verify sound reaches the mixer.</li>
+      <li>Choose your default <strong>Stage Display Layout</strong> (<em>Classic</em>, <em>Main + Next Visual</em>, <em>Full Mirror</em>, or <em>Speaker Notes</em>) and 24-hour clock.</li>
     </ol>
 
-    <figure>
+    <figure style="margin:7px 0 8px 0">
       <div class="shot-frame modal-shot">
-        <img src="${shots.settings}" alt="Displays, Audio Routing, Stage and Backup settings modal" />
+        <img src="${shots.settings}" style="max-height:74mm" alt="Displays, Output Mode, Audio Routing, Stage and Backup settings modal" />
       </div>
-      <figcaption><strong>Figure 1 — Displays, Audio Routing, Stage &amp; Backup Settings:</strong> Assign Audience &amp; Stage displays, choose the foreground video audio output with a Test Sound chime, pick your Stage layout, and manage offline backups.</figcaption>
+      <figcaption><strong>Figure 1 — Displays, Output Mode, Audio Routing &amp; Stage Settings:</strong> Assign Audience &amp; Stage displays, toggle <em>Cover Display</em> vs <em>Windowed</em> per screen, route video audio with Test Sound, pick Stage layouts, and manage backups.</figcaption>
     </figure>
 
-    <div class="callout tip">
-      <div class="callout-title">Manual Placement &amp; Browser Video Sound</div>
+    <div class="callout tip" style="margin:7px 0 0 0;padding:7px 11px">
+      <div class="callout-title">Auto-Targeting &amp; Windowed Rehearsal</div>
       <p style="margin-bottom:0">
-        If you use manual placement, click <strong>Audience</strong> or <strong>Stage</strong>, drag the window onto your external monitor, and press <kbd>F</kbd> (or click the corner <strong>Fullscreen</strong> button). On the Desktop app, foreground video audio plays automatically; in a web browser/PWA, click once inside the Audience window if a small <em>&ldquo;Click Audience for sound&rdquo;</em> badge appears.
+        On Desktop, <strong>Cover Display</strong> automatically covers your assigned display (or first connected external projector on <em>Auto</em>) without flashing a frame or stealing focus from the Operator Console. Switch to <strong>Windowed</strong> when rehearsing on one screen, or press <kbd>F</kbd> in any output window to toggle fullscreen.
       </p>
     </div>
   </section>
@@ -859,42 +858,42 @@ function buildManualHtml({ version, screenshotsDir }) {
   <!-- ================= CHAPTER 3: OPERATOR CONSOLE & LIVE OUTPUTS ================= -->
   <section class="chapter">
     <div class="chapter-kicker">Chapter 3</div>
-    <h1>Operator Console, 3-Layer Engine &amp; Live Displays</h1>
+    <h1>Continuous Event View, Drag-and-Drop &amp; Live Displays</h1>
     <p>
-      <strong>Show Mode</strong> is your primary Sunday morning workspace. Everything is arranged left-to-right from preparation (Library &amp; Service Order) to live cueing (Slide Grid &amp; Media Bin) to live monitoring and emergency controls (Right Control Deck).
+      <strong>Show Mode</strong> gives you a continuous, ProPresenter-inspired view of your entire selected service: the end of one song, notice deck, presentation, or video sits directly above the start of the next cue so you can see and run the whole event smoothly without hunting through tabs.
     </p>
 
-    <figure>
+    <figure style="margin:8px 0 10px 0">
       <div class="shot-frame medium">
-        <img src="${shots.operator}" alt="DullPresenter Operator Console in Show Mode" />
+        <img src="${shots.operator}" style="max-height:86mm" alt="DullPresenter Operator Console showing Continuous Event View" />
       </div>
-      <figcaption><strong>Figure 2 — Operator Console (Show Mode):</strong> Top Bar navigation and output launchers, Left Sidebar Library &amp; Service Order, colour-coded centre Slide Grid, bottom Media Bin, and Right Control Deck with live Audience &amp; Stage monitors.</figcaption>
+      <figcaption><strong>Figure 2 — Operator Console (Continuous Event View):</strong> Cue <code>01</code> (<em>Weekly Church Notices</em>) flows directly above Cue <code>02</code> (<em>Amazing Grace</em> with Verse 1 live), flanked by the Library &amp; Service Order on the left, customisable Media Bin folders below, and live Audience &amp; Stage monitors on the right.</figcaption>
     </figure>
 
-    <h2>The Four Workspace Zones</h2>
-    <div class="grid-2">
+    <h2>The Four Workspace Zones &amp; Drag-and-Drop Everywhere</h2>
+    <div class="grid-2" style="margin-bottom:8px">
       <div class="card">
-        <h3>1. Top Bar</h3>
+        <h3>1. Top Bar &amp; Event Header</h3>
         <ul>
-          <li><strong>Modes:</strong> Switch between <em>Show</em>, <em>Reflow</em>, <em>Notices</em>, and <em>Themes</em>.</li>
-          <li><strong>Quick Jump (Search):</strong> Instant search (<kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Cmd</kbd>+<kbd>K</kbd>).</li>
-          <li><strong>Fade Speed:</strong> Choose <em>Cut (0ms)</em>, <em>Fast (0.25s)</em>, <em>Smooth (0.45s)</em>, or <em>Slow (0.9s)</em>.</li>
-          <li><strong>Export / Import:</strong> Package or load <code>.dullpresenter.zip</code> service bundles.</li>
-          <li><strong>Outputs &amp; Tools:</strong> <em>Audience</em>, <em>Stage</em>, <em>NDI</em>, <em>Updates</em>, <em>Bug/Feedback</em>, and <em>Settings</em>.</li>
+          <li><strong>Modes &amp; Search:</strong> Switch between <em>Show</em>, <em>Reflow</em>, <em>Notices</em>, and <em>Themes</em>, or press <kbd>Ctrl/Cmd</kbd>+<kbd>K</kbd> for Quick Jump.</li>
+          <li><strong>Full Event vs Focused Cue:</strong> Toggle between stacked <strong>Continuous Event View</strong> and a single cue, with <strong>S / M / L</strong> slide zoom.</li>
+          <li><strong>Outputs &amp; Tools:</strong> <em>Fade Speed</em>, <em>Export/Import</em>, <em>Audience</em>, <em>Stage</em>, <em>NDI</em>, <em>Updates</em>, <em>Bug/Feedback</em>, and <em>Settings</em>.</li>
         </ul>
       </div>
       <div class="card">
         <h3>2. Left Sidebar (Library &amp; Service Order)</h3>
         <ul>
-          <li><strong>Top Half (Library):</strong> Browse <em>Songs</em>, <em>Notices</em>, <em>Presentations</em>, and <em>Videos</em>. Search by title/artist, create new items, import <code>.pptx</code> files, or click <strong>+</strong> to add an item to the active Service Order.</li>
-          <li><strong>Bottom Half (Service Order):</strong> Manage multiple services (e.g. <em>Sunday Morning</em>, <em>Youth Night</em>) and drag-and-drop items into the exact running order.</li>
+          <li><strong>Library:</strong> Browse <em>Songs</em>, <em>Notices</em>, <em>Presentations</em>, and <em>Videos</em>. <strong>Drag any item</strong> straight into the Service Order (at any row) or into the Continuous Event View.</li>
+          <li><strong>Service Order:</strong> Clicking a cue scrolls smoothly to it in the Event View. Drag rows or centre cue headers to reorder your service live.</li>
         </ul>
       </div>
+    </div>
+    <div class="grid-2">
       <div class="card">
-        <h3>3. Centre Slide Grid &amp; Bottom Media Bin</h3>
+        <h3>3. Continuous Event Grid &amp; Drag-and-Drop</h3>
         <ul>
-          <li><strong>Slide Grid:</strong> Displays colour-coded song slides (Blue = Verse, Amber = Chorus, Purple = Bridge), notice thumbnails, PowerPoint slides with transition/animation badges, or video cues. Click any card to project it immediately.</li>
-          <li><strong>Media Bin:</strong> Collapsible bottom tray with looping <em>Backgrounds</em> (built-in animated gradients + imported loops/stills) and <em>Foreground Videos</em>.</li>
+          <li><strong>Seamless Cross-Cue Flow:</strong> Collapse cues, edit themes/backgrounds/loop timers inline, and press <kbd>Space</kbd>/<kbd>→</kbd> on a cue&rsquo;s last slide to step straight into Slide 1 of the next cue.</li>
+          <li><strong>Direct Drops:</strong> Drag Media Bin backgrounds onto Songs or Notice slides, drag slides to reorder, or drop <code>.pptx</code>, image, and video files straight from Explorer/Finder.</li>
         </ul>
       </div>
       <div class="card">
@@ -902,7 +901,7 @@ function buildManualHtml({ version, screenshotsDir }) {
         <ul>
           <li><strong>Audience Output Monitor:</strong> Live 16:9 preview with green <code>LIVE</code> badge when connected.</li>
           <li><strong>Independent Clear Bar:</strong> <em>Clear All</em> (<kbd>F1</kbd>), <em>Slide</em> (<kbd>F2</kbd>), <em>BG</em> (<kbd>F3</kbd>), and <em>Video</em> (<kbd>F4</kbd>).</li>
-          <li><strong>Stage Display Monitor, Timer &amp; Alerts:</strong> Control countdown/elapsed timers and send private messages to the stage.</li>
+          <li><strong>Stage Display Monitor, Timer &amp; Alerts:</strong> Switch between 4 Stage layouts, control timers, and send private stage messages.</li>
         </ul>
       </div>
     </div>
@@ -992,8 +991,8 @@ function buildManualHtml({ version, screenshotsDir }) {
 
     <h2>Using Arrangements &amp; Per-Song Defaults</h2>
     <ul>
-      <li><strong>Custom Arrangements:</strong> Click <strong>+ New Arrangement</strong> in Reflow Mode (e.g. <em>Sunday Acoustic</em> or <em>Short Version</em>), then add, reorder, or remove section chips (such as <em>Verse 1 → Chorus → Verse 2 → Chorus → Bridge → Chorus</em>) without duplicating any lyrics.</li>
-      <li><strong>Theme &amp; Background Overrides:</strong> Back in <strong>Show Mode</strong>, the header strip above a song&rsquo;s Slide Grid lets you pick a default <strong>Lyric Theme</strong> and <strong>Background</strong> for the song (or override them for a single Sunday inside the active Service Playlist).</li>
+      <li><strong>Custom Arrangements (Drag-and-Drop):</strong> Click <strong>+ New Arrangement</strong> in Reflow Mode (e.g. <em>Sunday Acoustic</em> or <em>Short Version</em>), then drag section chips to reorder or drag available section buttons straight into the sequence (such as <em>Verse 1 → Chorus → Verse 2 → Chorus → Bridge → Chorus</em>) without duplicating any lyrics.</li>
+      <li><strong>Theme &amp; Background Overrides:</strong> Back in <strong>Show Mode</strong>, each song&rsquo;s cue header lets you pick a default <strong>Lyric Theme</strong> and <strong>Background</strong> — or simply <strong>drag any gradient or video/image background straight from the Media Bin</strong> onto the song section or its Service Order row.</li>
     </ul>
   </section>
 
@@ -1095,8 +1094,8 @@ function buildManualHtml({ version, screenshotsDir }) {
     <ol class="step-list">
       <li>In the Left Sidebar Library, click the <strong>Presentations</strong> tab.</li>
       <li>Click the purple <strong>Import .pptx</strong> button (or drag and drop one or more <code>.pptx</code> files directly onto the Presentations tab).</li>
-      <li>DullPresenter extracts slide order, 16:9 layout geometry, theme colours, solid/gradient/image backgrounds, embedded pictures, shapes, rich multi-run text &amp; bullet lists, speaker notes, slide transitions, and click-step build animations directly into your offline library.</li>
-      <li>Click the <strong>+</strong> button beside the deck to add it to your Sunday <strong>Service Order</strong>.</li>
+      <li>DullPresenter extracts slide order, 16:9 layout geometry, theme colours, solid/gradient/image backgrounds, embedded pictures, shapes, rich multi-run text &amp; bullet lists, speaker notes, slide transitions, and click-step build animations directly into your offline library. <strong>Slide graphics remain self-contained inside their presentation</strong> — they never clutter your Media Bin and are automatically cleaned up if you delete the deck.</li>
+      <li>Drag the presentation straight into your Sunday <strong>Service Order</strong> (or click <strong>+</strong>) — you can also drag individual slides inside Show Mode to reorder them.</li>
     </ol>
 
     <figure>
@@ -1344,8 +1343,8 @@ function buildManualHtml({ version, screenshotsDir }) {
           <td>This is macOS Gatekeeper quarantining an ad-hoc signed browser download. Drag the app to <strong>Applications</strong>, open <strong>Terminal</strong>, and run <code>xattr -cr /Applications/DullPresenter.app</code>.</td>
         </tr>
         <tr>
-          <td><strong>Audience window opens on the same screen as the Operator Console</strong></td>
-          <td>Verify your OS display mode is set to <strong>Extend</strong> (not Duplicate/Mirror), open <strong>Settings → Detect Displays</strong>, pick your projector under <em>Audience Projector Screen</em>, and relaunch Audience.</td>
+          <td><strong>Audience opens windowed or on the wrong screen</strong></td>
+          <td>Verify your OS display mode is set to <strong>Extend</strong> (not Duplicate/Mirror), open <strong>Settings → Detect Displays</strong>, pick your projector under <em>Audience Projector Screen</em>, ensure <strong>Cover Display</strong> is selected, and click <strong>Enable / Focus</strong>.</td>
         </tr>
         <tr>
           <td><strong>NDI says &ldquo;NDI Runtime Not Found&rdquo;</strong></td>

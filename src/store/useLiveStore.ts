@@ -10,6 +10,7 @@ import type {
   NextSlidePreview,
   NoticeDeck,
   PresentationDeck,
+  ServicePlaylist,
   Song,
   StageLayoutMode,
   StageTimerState,
@@ -48,6 +49,7 @@ export interface LiveStepContext {
   presentations?: PresentationDeck[];
   themes: LyricTheme[];
   mediaAssets: MediaAsset[];
+  activePlaylist?: ServicePlaylist | null;
 }
 
 interface LiveStore {
@@ -632,9 +634,62 @@ export const useLiveStore = create<LiveStore>((set, get) => {
       }));
     },
 
-    stepLiveSlide: (delta, { songs, noticeDecks, presentations = [], themes, mediaAssets }) => {
+    stepLiveSlide: (
+      delta,
+      { songs, noticeDecks, presentations = [], themes, mediaAssets, activePlaylist },
+    ) => {
       const current = get().live.slide;
       if (!current) return false;
+
+      // Helper to seamlessly jump to the next/previous item in the continuous Service Event
+      const stepAcrossPlaylist = (
+        curType: 'song' | 'notice-deck' | 'presentation',
+        curRefId: string,
+      ): boolean => {
+        if (!activePlaylist || activePlaylist.items.length < 2) return false;
+        const curPlIdx = activePlaylist.items.findIndex(
+          (it) => it.type === curType && it.refId === curRefId,
+        );
+        if (curPlIdx === -1) return false;
+        const nextPlItem = activePlaylist.items[curPlIdx + delta];
+        if (!nextPlItem) return false;
+
+        if (nextPlItem.type === 'song') {
+          const nextSong = songs.find((s) => s.id === nextPlItem.refId);
+          if (!nextSong) return false;
+          const flat = flattenSongSlides(nextSong);
+          if (flat.length === 0) return false;
+          const nextTheme = themes.find((t) => t.id === nextSong.defaultThemeId) ?? themes[0];
+          const targetIdx = delta > 0 ? 0 : flat.length - 1;
+          get().triggerSongSlide(nextSong, targetIdx, nextTheme, {
+            backgroundId: nextPlItem.backgroundOverrideId ?? nextSong.defaultBackgroundId,
+            mediaAssets,
+          });
+          return true;
+        }
+        if (nextPlItem.type === 'notice-deck') {
+          const nextDeck = noticeDecks.find((d) => d.id === nextPlItem.refId);
+          if (!nextDeck || nextDeck.slides.length === 0) return false;
+          const targetIdx = delta > 0 ? 0 : nextDeck.slides.length - 1;
+          get().triggerNoticeSlide(nextDeck, targetIdx);
+          return true;
+        }
+        if (nextPlItem.type === 'presentation') {
+          const nextPres = presentations.find((p) => p.id === nextPlItem.refId);
+          if (!nextPres || nextPres.slides.length === 0) return false;
+          const targetIdx = delta > 0 ? 0 : nextPres.slides.length - 1;
+          const step = delta > 0 ? 0 : getSlideMaxBuildStep(nextPres.slides[targetIdx]);
+          get().triggerPresentationSlide(nextPres, targetIdx, step);
+          return true;
+        }
+        if (nextPlItem.type === 'video') {
+          const nextVid = mediaAssets.find((m) => m.id === nextPlItem.refId);
+          if (!nextVid) return false;
+          get().triggerForegroundVideo(nextVid, nextPlItem.videoEndAction ?? 'clear-to-black');
+          return true;
+        }
+        return false;
+      };
 
       if (current.kind === 'lyric') {
         const song = songs.find((s) => s.id === current.songId);
@@ -644,11 +699,11 @@ export const useLiveStore = create<LiveStore>((set, get) => {
         let target = current.slideIndex + delta;
         if (target < 0) {
           if (song.loopEnabled) target = flattened.length - 1;
-          else return false;
+          else return stepAcrossPlaylist('song', song.id);
         }
         if (target >= flattened.length) {
           if (song.loopEnabled) target = 0;
-          else return false;
+          else return stepAcrossPlaylist('song', song.id);
         }
         const theme = themes.find((t) => t.id === song.defaultThemeId) ?? themes[0];
         get().triggerSongSlide(song, target, theme, {
@@ -662,10 +717,13 @@ export const useLiveStore = create<LiveStore>((set, get) => {
         const deck = noticeDecks.find((d) => d.id === current.deckId);
         if (!deck || deck.slides.length === 0) return false;
         let target = current.slideIndex + delta;
-        if (target < 0) target = deck.loopEnabled ? deck.slides.length - 1 : 0;
+        if (target < 0) {
+          if (deck.loopEnabled) target = deck.slides.length - 1;
+          else return stepAcrossPlaylist('notice-deck', deck.id);
+        }
         if (target >= deck.slides.length) {
           if (deck.loopEnabled) target = 0;
-          else return false;
+          else return stepAcrossPlaylist('notice-deck', deck.id);
         }
         get().triggerNoticeSlide(deck, target, {
           keepLoop: get().slideLoop.active && get().slideLoop.itemId === deck.id,
@@ -688,7 +746,7 @@ export const useLiveStore = create<LiveStore>((set, get) => {
           let nextIdx = current.slideIndex + 1;
           if (nextIdx >= deck.slides.length) {
             if (deck.loopEnabled) nextIdx = 0;
-            else return false;
+            else return stepAcrossPlaylist('presentation', deck.id);
           }
           get().triggerPresentationSlide(deck, nextIdx, 0, { keepLoop });
           return true;
@@ -703,7 +761,7 @@ export const useLiveStore = create<LiveStore>((set, get) => {
         let prevIdx = current.slideIndex - 1;
         if (prevIdx < 0) {
           if (deck.loopEnabled) prevIdx = deck.slides.length - 1;
-          else return false;
+          else return stepAcrossPlaylist('presentation', deck.id);
         }
         const prevMax = getSlideMaxBuildStep(deck.slides[prevIdx]);
         get().triggerPresentationSlide(deck, prevIdx, prevMax, { keepLoop });

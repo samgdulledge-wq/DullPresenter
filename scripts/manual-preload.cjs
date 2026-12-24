@@ -45,7 +45,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       height: 1080,
     },
   ],
-  openOutputWindow: async () => true,
+  openOutputWindow: async (_target, _preferredLabel, _outputMode) => true,
   closeOutputWindow: async () => true,
   isFullscreen: async () => false,
   toggleFullscreen: async () => true,
@@ -89,7 +89,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     currentVersion: APP_VERSION,
     latestVersion: APP_VERSION,
     releaseNotes:
-      '• Universal auto-loop timers for Songs, Notices & Presentations (element-wide & per-slide overrides)\n• Stage Display layouts including exact Main Screen + Next Visual Mirror\n• Customisable Media Bin folders (Lyric Backgrounds, Notices Graphics, Preach Slides, Foreground Videos + custom)\n• Fixed foreground video audio routing with OS Audio Output Device selector & Test Sound chime',
+      '• Borderless Cover Display outputs (plus Windowed mode)\n• ProPresenter-style Continuous Event View & S/M/L zoom\n• Full drag-and-drop across Library, Service Order & Media\n• Private PowerPoint (.pptx) assets kept out of Media Bin',
     downloadUrl: `${REPO_URL}/releases/download/v${APP_VERSION}/DullPresenter-Setup-${APP_VERSION}.exe`,
     assetName: `DullPresenter-Setup-${APP_VERSION}.exe`,
     assetSize: 139120023,

@@ -73,8 +73,12 @@ export function TopBar({
   const handleLaunchOutput = async (target: 'audience' | 'stage') => {
     const preferredLabel =
       target === 'audience' ? settings.audienceScreenLabel : settings.stageScreenLabel;
+    const outputMode =
+      target === 'audience'
+        ? (settings.audienceOutputMode ?? 'cover-display')
+        : (settings.stageOutputMode ?? 'cover-display');
 
-    const opened = await launchOutputWindow(target, preferredLabel);
+    const opened = await launchOutputWindow(target, preferredLabel, outputMode);
     if (!opened) {
       pushToast(
         'Popup blocked by browser — please allow popups for DullPresenter to open external display windows.',

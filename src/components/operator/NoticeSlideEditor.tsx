@@ -78,6 +78,8 @@ export function NoticeSlideEditor() {
   const [redoStack, setRedoStack] = useState<NoticeSlide[]>([]);
   const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
   const [snapGuideY, setSnapGuideY] = useState<number | null>(null);
+  const [dragSlideIdx, setDragSlideIdx] = useState<number | null>(null);
+  const [dropSlideIdx, setDropSlideIdx] = useState<number | null>(null);
 
   const canvasOuterRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.45);
@@ -591,18 +593,57 @@ export function NoticeSlideEditor() {
             />
           </div>
 
-          <div className="flex-1 space-y-1.5 overflow-y-auto">
+          <div
+            className="flex-1 space-y-1.5 overflow-y-auto"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (e.dataTransfer.files.length > 0) {
+                const imgs = Array.from(e.dataTransfer.files).filter((f) =>
+                  f.type.startsWith('image/'),
+                );
+                if (imgs.length > 0) {
+                  void importImagesIntoNoticeDeck(activeDeck.id, imgs).then((added) =>
+                    pushToast(`Imported ${added.length} notice slide(s)`, 'success'),
+                  );
+                }
+              }
+            }}
+          >
             {activeDeck.slides.map((s, idx) => {
               const isSelected = s.id === activeSlide?.id;
               return (
                 <div
                   key={s.id}
+                  draggable
+                  onDragStart={() => setDragSlideIdx(idx)}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDropSlideIdx(idx);
+                  }}
+                  onDragLeave={() => setDropSlideIdx(null)}
+                  onDragEnd={() => {
+                    setDragSlideIdx(null);
+                    setDropSlideIdx(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (dragSlideIdx !== null && dragSlideIdx !== idx) {
+                      moveSlide(dragSlideIdx, idx);
+                    }
+                    setDragSlideIdx(null);
+                    setDropSlideIdx(null);
+                  }}
                   onClick={() => setEditingNoticeSlideId(s.id)}
-                  className={`group flex cursor-pointer items-center justify-between rounded-lg border px-2 py-2 text-xs transition ${
-                    isSelected
-                      ? 'border-amber-400 bg-amber-500/15 text-amber-100'
-                      : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700'
+                  className={`group flex cursor-grab items-center justify-between rounded-lg border px-2 py-2 text-xs transition active:cursor-grabbing ${
+                    dropSlideIdx === idx && dragSlideIdx !== idx
+                      ? 'border-amber-400 bg-amber-500/25 ring-1 ring-amber-400'
+                      : isSelected
+                        ? 'border-amber-400 bg-amber-500/15 text-amber-100'
+                        : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700'
                   }`}
+                  title="Drag to reorder slides"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">

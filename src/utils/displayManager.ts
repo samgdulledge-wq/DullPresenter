@@ -1,4 +1,4 @@
-import type { NdiChannelConfig, NdiStatusSnapshot } from '../types/models';
+import type { NdiChannelConfig, NdiStatusSnapshot, OutputWindowMode } from '../types/models';
 import type {
   DesktopPlatformInfo,
   UpdateCheckResult,
@@ -27,7 +27,8 @@ export interface ElectronDesktopAPI {
   openOutputWindow: (
     target: 'audience' | 'stage',
     preferredLabel?: string,
-  ) => Promise<{ opened: boolean; reused?: boolean; fullscreen?: boolean }>;
+    outputMode?: OutputWindowMode,
+  ) => Promise<{ opened: boolean; reused?: boolean; fullscreen?: boolean; mode?: OutputWindowMode }>;
   closeOutputWindow: (target: 'audience' | 'stage') => Promise<boolean>;
   toggleFullscreen: () => Promise<boolean>;
   isFullscreen: () => Promise<boolean>;
@@ -159,9 +160,10 @@ const openedWindows = new Map<'audience' | 'stage', Window>();
 export async function launchOutputWindow(
   target: 'audience' | 'stage',
   preferredLabel?: string,
+  outputMode: OutputWindowMode = 'cover-display',
 ): Promise<boolean> {
   if (isDesktopApp()) {
-    const res = await window.electronAPI!.openOutputWindow(target, preferredLabel);
+    const res = await window.electronAPI!.openOutputWindow(target, preferredLabel, outputMode);
     return Boolean(res?.opened);
   }
 
@@ -181,7 +183,7 @@ export async function launchOutputWindow(
   const windowName = target === 'audience' ? 'DullPresenter_Audience' : 'DullPresenter_Stage';
 
   let features: string;
-  if (preferredScreen) {
+  if (preferredScreen && outputMode === 'cover-display') {
     features = [
       `left=${Math.round(preferredScreen.availLeft)}`,
       `top=${Math.round(preferredScreen.availTop)}`,
@@ -196,8 +198,8 @@ export async function launchOutputWindow(
   } else {
     const width = target === 'audience' ? 1280 : 1024;
     const height = target === 'audience' ? 720 : 640;
-    const left = target === 'audience' ? 120 : 180;
-    const top = target === 'audience' ? 80 : 140;
+    const left = preferredScreen ? Math.round(preferredScreen.availLeft + 80) : target === 'audience' ? 120 : 180;
+    const top = preferredScreen ? Math.round(preferredScreen.availTop + 60) : target === 'audience' ? 80 : 140;
     features = `popup=yes,left=${left},top=${top},width=${width},height=${height},menubar=no,toolbar=no,location=no,status=no`;
   }
 

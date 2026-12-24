@@ -25,6 +25,7 @@ import { parseReflowLyrics } from '../utils/reflowParser';
 import { DEFAULT_APP_SETTINGS, DEFAULT_MEDIA_FOLDERS, DEFAULT_THEMES } from '../utils/seedData';
 
 export type OperatorMode = 'show' | 'reflow' | 'notice-edit' | 'themes';
+export type EventViewMode = 'continuous' | 'focused';
 
 export interface SelectedItemRef {
   kind: PlaylistItemType;
@@ -44,14 +45,17 @@ interface LibraryStore {
   settings: AppSettings;
 
   activeMode: OperatorMode;
+  eventViewMode: EventViewMode;
   activePlaylistId: string | null;
   selectedItem: SelectedItemRef | null;
   editingNoticeSlideId: string | null;
+  scrollRequestNonce: number;
 
   initialize: () => Promise<void>;
   reloadAll: () => Promise<void>;
 
   setActiveMode: (mode: OperatorMode) => void;
+  setEventViewMode: (mode: EventViewMode) => void;
   setActivePlaylistId: (id: string | null) => void;
   setSelectedItem: (item: SelectedItemRef | null) => void;
   setEditingNoticeSlideId: (slideId: string | null) => void;
@@ -66,11 +70,13 @@ interface LibraryStore {
   saveNoticeDeck: (deck: NoticeDeck) => Promise<void>;
   deleteNoticeDeck: (id: string) => Promise<void>;
   importImagesIntoNoticeDeck: (deckId: string, files: File[]) => Promise<NoticeSlide[]>;
+  reorderNoticeSlides: (deckId: string, fromIndex: number, toIndex: number) => Promise<void>;
 
   // PowerPoint Presentations
   importPowerPointFiles: (files: File[]) => Promise<PptxImportResult[]>;
   savePresentation: (deck: PresentationDeck) => Promise<void>;
   deletePresentation: (id: string) => Promise<void>;
+  reorderPresentationSlides: (deckId: string, fromIndex: number, toIndex: number) => Promise<void>;
 
   // Playlists
   createPlaylist: (title: string, serviceDate?: string) => Promise<ServicePlaylist>;
@@ -81,7 +87,14 @@ interface LibraryStore {
     type: PlaylistItemType,
     refId: string,
     extras?: Partial<PlaylistItem>,
-  ) => Promise<void>;
+  ) => Promise<PlaylistItem | null>;
+  insertItemIntoPlaylist: (
+    playlistId: string,
+    type: PlaylistItemType,
+    refId: string,
+    insertIndex: number,
+    extras?: Partial<PlaylistItem>,
+  ) => Promise<PlaylistItem | null>;
   removeItemFromPlaylist: (playlistId: string, playlistItemId: string) => Promise<void>;
   reorderPlaylistItems: (playlistId: string, fromIndex: number, toIndex: number) => Promise<void>;
   updatePlaylistItem: (
@@ -128,9 +141,11 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   settings: DEFAULT_APP_SETTINGS,
 
   activeMode: 'show',
+  eventViewMode: 'continuous',
   activePlaylistId: null,
   selectedItem: null,
   editingNoticeSlideId: null,
+  scrollRequestNonce: 0,
 
   initialize: async () => {
     await ensureSeeded();
@@ -180,9 +195,13 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   },
 
   setActiveMode: (mode) => set({ activeMode: mode }),
+  setEventViewMode: (eventViewMode) => set({ eventViewMode }),
   setActivePlaylistId: (id) => set({ activePlaylistId: id }),
   setSelectedItem: (item) => {
-    set({ selectedItem: item });
+    set((s) => ({
+      selectedItem: item,
+      scrollRequestNonce: item?.playlistItemId ? s.scrollRequestNonce + 1 : s.scrollRequestNonce,
+    }));
     if (item?.kind === 'notice-deck') {
       const deck = get().noticeDecks.find((d) => d.id === item.id);
       if (deck && deck.slides[0]) {
@@ -391,6 +410,18 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     return createdSlides;
   },
 
+  reorderNoticeSlides: async (deckId, fromIndex, toIndex) => {
+    const deck = get().noticeDecks.find((d) => d.id === deckId);
+    if (!deck || fromIndex === toIndex) return;
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= deck.slides.length || toIndex >= deck.slides.length) {
+      return;
+    }
+    const slides = [...deck.slides];
+    const [moved] = slides.splice(fromIndex, 1);
+    slides.splice(toIndex, 0, moved);
+    await get().saveNoticeDeck({ ...deck, slides });
+  },
+
   importPowerPointFiles: async (files) => {
     const pptxFiles = files.filter((f) => /\.pptx$/i.test(f.name) || f.type.includes('presentationml'));
     const results: PptxImportResult[] = [];
@@ -423,6 +454,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   },
 
   deletePresentation: async (id) => {
+    const targetPres = await db.presentations.get(id);
     await db.presentations.delete(id);
     for (const pl of get().playlists) {
       if (pl.items.some((i) => i.type === 'presentation' && i.refId === id)) {
@@ -433,10 +465,54 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         });
       }
     }
+
+    // Clean up orphaned presentation-only media assets not referenced by any remaining presentation
+    if (targetPres) {
+      const candidateIds = new Set<string>();
+      for (const s of targetPres.slides) {
+        if (s.background.mediaId) candidateIds.add(s.background.mediaId);
+        for (const el of s.elements) {
+          if (el.type === 'image' && el.mediaId) candidateIds.add(el.mediaId);
+        }
+      }
+      if (candidateIds.size > 0) {
+        const remaining = await db.presentations.toArray();
+        const stillUsed = new Set<string>();
+        for (const p of remaining) {
+          for (const s of p.slides) {
+            if (s.background.mediaId) stillUsed.add(s.background.mediaId);
+            for (const el of s.elements) {
+              if (el.type === 'image' && el.mediaId) stillUsed.add(el.mediaId);
+            }
+          }
+        }
+        for (const mid of candidateIds) {
+          if (stillUsed.has(mid)) continue;
+          const asset = await db.mediaAssets.get(mid);
+          if (asset?.category === 'presentation-asset') {
+            await deleteMediaBinary(mid);
+            await db.mediaAssets.delete(mid);
+          }
+        }
+      }
+    }
+
     await get().reloadAll();
     if (get().selectedItem?.kind === 'presentation' && get().selectedItem?.id === id) {
       set({ selectedItem: null });
     }
+  },
+
+  reorderPresentationSlides: async (deckId, fromIndex, toIndex) => {
+    const deck = get().presentations.find((p) => p.id === deckId);
+    if (!deck || fromIndex === toIndex) return;
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= deck.slides.length || toIndex >= deck.slides.length) {
+      return;
+    }
+    const slides = [...deck.slides];
+    const [moved] = slides.splice(fromIndex, 1);
+    slides.splice(toIndex, 0, moved);
+    await get().savePresentation({ ...deck, slides });
   },
 
   createPlaylist: async (title, serviceDate) => {
@@ -473,7 +549,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
 
   addItemToPlaylist: async (playlistId, type, refId, extras) => {
     const pl = get().playlists.find((p) => p.id === playlistId);
-    if (!pl) return;
+    if (!pl) return null;
     const newItem: PlaylistItem = {
       id: createId('pli'),
       type,
@@ -482,6 +558,24 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       ...extras,
     };
     await get().savePlaylist({ ...pl, items: [...pl.items, newItem] });
+    return newItem;
+  },
+
+  insertItemIntoPlaylist: async (playlistId, type, refId, insertIndex, extras) => {
+    const pl = get().playlists.find((p) => p.id === playlistId);
+    if (!pl) return null;
+    const newItem: PlaylistItem = {
+      id: createId('pli'),
+      type,
+      refId,
+      videoEndAction: type === 'video' ? ('clear-to-black' as VideoEndAction) : undefined,
+      ...extras,
+    };
+    const items = [...pl.items];
+    const safeIdx = Math.max(0, Math.min(items.length, insertIndex));
+    items.splice(safeIdx, 0, newItem);
+    await get().savePlaylist({ ...pl, items });
+    return newItem;
   },
 
   removeItemFromPlaylist: async (playlistId, playlistItemId) => {

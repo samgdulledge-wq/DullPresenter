@@ -92,12 +92,44 @@ export function ensureSeeded(): Promise<void> {
         await db.mediaFolders.bulkPut(DEFAULT_MEDIA_FOLDERS);
       }
 
-      // Assign default folders to any legacy media assets imported prior to v1.1.1
-      const allAssets = await db.mediaAssets.toArray();
-      const unassigned = allAssets.filter((a) => !a.folderId);
-      if (unassigned.length > 0) {
-        await db.mediaAssets.bulkPut(
-          unassigned.map((a) => ({
+      // Keep PowerPoint slide assets isolated from Media Bin folders, and assign default folders to legacy Media Bin items
+      const [allAssets, allPresentations, allNoticeDecks] = await Promise.all([
+        db.mediaAssets.toArray(),
+        db.presentations.toArray(),
+        db.noticeDecks.toArray(),
+      ]);
+
+      const presMediaIds = new Set<string>();
+      for (const p of allPresentations) {
+        for (const s of p.slides) {
+          if (s.background.mediaId) presMediaIds.add(s.background.mediaId);
+          for (const el of s.elements) {
+            if (el.type === 'image' && el.mediaId) presMediaIds.add(el.mediaId);
+          }
+        }
+      }
+      const noticeMediaIds = new Set<string>();
+      for (const d of allNoticeDecks) {
+        for (const s of d.slides) {
+          if (s.background.mediaId) noticeMediaIds.add(s.background.mediaId);
+          for (const el of s.elements) {
+            if (el.type === 'image' && el.mediaId) noticeMediaIds.add(el.mediaId);
+          }
+        }
+      }
+
+      const migratedAssets: MediaAsset[] = [];
+      for (const a of allAssets) {
+        if (
+          a.category === 'graphic' &&
+          presMediaIds.has(a.id) &&
+          !noticeMediaIds.has(a.id)
+        ) {
+          migratedAssets.push({ ...a, category: 'presentation-asset', folderId: undefined });
+        } else if (a.category === 'presentation-asset' && a.folderId) {
+          migratedAssets.push({ ...a, folderId: undefined });
+        } else if (a.category !== 'presentation-asset' && !a.folderId) {
+          migratedAssets.push({
             ...a,
             folderId:
               a.category === 'foreground-video'
@@ -105,8 +137,11 @@ export function ensureSeeded(): Promise<void> {
                 : a.category === 'graphic'
                   ? 'folder_notice_graphics'
                   : 'folder_lyric_backgrounds',
-          })),
-        );
+          });
+        }
+      }
+      if (migratedAssets.length > 0) {
+        await db.mediaAssets.bulkPut(migratedAssets);
       }
 
       if (!existingSettings) {

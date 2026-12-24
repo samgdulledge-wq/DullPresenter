@@ -351,7 +351,8 @@ async function importZipMedia(
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   const blob = new Blob([copy], { type: mime });
-  const { asset } = await importMediaFile(blob, filename, 'graphic');
+  // Keep PowerPoint slide media scoped to the presentation (excluded from Media Bin)
+  const { asset } = await importMediaFile(blob, filename, 'presentation-asset');
   cache.set(zipMediaPath, asset.id);
   return asset.id;
 }

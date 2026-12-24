@@ -244,7 +244,8 @@ export type MediaCategory =
   | 'background-video'
   | 'background-image'
   | 'foreground-video'
-  | 'graphic';
+  | 'graphic'
+  | 'presentation-asset';
 
 export type MediaFolderRole = 'background' | 'foreground-video';
 
@@ -462,6 +463,8 @@ export interface NdiStatusSnapshot {
   };
 }
 
+export type OutputWindowMode = 'cover-display' | 'windowed';
+
 export interface AppSettings {
   id: 'app-settings';
   transitionMs: number;
@@ -470,6 +473,8 @@ export interface AppSettings {
   audioOutputDeviceId?: string;
   audienceScreenLabel?: string;
   stageScreenLabel?: string;
+  audienceOutputMode?: OutputWindowMode;
+  stageOutputMode?: OutputWindowMode;
   defaultThemeId: string;
   updateFeedUrl?: string;
   ndiAudienceConfig?: NdiChannelConfig;

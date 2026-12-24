@@ -231,6 +231,7 @@ function OperatorConsole() {
         clearVideo();
       } else if (activeMode === 'show') {
         const lib = useLibraryStore.getState();
+        const activePl = lib.playlists.find((p) => p.id === lib.activePlaylistId) ?? null;
         if (e.key === 'ArrowRight' || e.key === ' ') {
           e.preventDefault();
           stepLiveSlide(1, {
@@ -239,6 +240,7 @@ function OperatorConsole() {
             presentations: lib.presentations,
             themes: lib.themes,
             mediaAssets: lib.mediaAssets,
+            activePlaylist: activePl,
           });
         } else if (e.key === 'ArrowLeft') {
           e.preventDefault();
@@ -248,6 +250,7 @@ function OperatorConsole() {
             presentations: lib.presentations,
             themes: lib.themes,
             mediaAssets: lib.mediaAssets,
+            activePlaylist: activePl,
           });
         } else if (e.key === 'Escape') {
           e.preventDefault();

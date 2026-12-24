@@ -15,7 +15,7 @@ import { getStorageQuota } from '../../db/mediaStore';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { useLiveStore } from '../../store/useLiveStore';
 import { useToastStore } from '../../store/useToastStore';
-import type { StageLayoutMode } from '../../types/models';
+import type { OutputWindowMode, StageLayoutMode } from '../../types/models';
 import {
   listAudioOutputDevices,
   playAudioRoutingTestChime,
@@ -26,7 +26,12 @@ import {
   importServiceBundle,
   triggerBlobDownload,
 } from '../../utils/bundle';
-import { detectConnectedScreens, type DetectedScreen } from '../../utils/displayManager';
+import {
+  closeOutputWindow,
+  detectConnectedScreens,
+  launchOutputWindow,
+  type DetectedScreen,
+} from '../../utils/displayManager';
 import { formatBytes } from '../../utils/hash';
 import { STAGE_LAYOUT_OPTIONS } from '../outputs/StageWindow';
 
@@ -186,41 +191,173 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-zinc-400">Audience Projector Screen</label>
+              <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-2.5">
+                <label className="mb-1 block font-medium text-zinc-300">
+                  Audience Projector Screen
+                </label>
                 <select
                   value={settings.audienceScreenLabel ?? ''}
-                  onChange={(e) =>
-                    void updateSettings({ audienceScreenLabel: e.target.value || undefined })
-                  }
+                  onChange={(e) => {
+                    const nextLabel = e.target.value || undefined;
+                    void updateSettings({ audienceScreenLabel: nextLabel });
+                    if (useLiveStore.getState().audienceConnected) {
+                      void launchOutputWindow(
+                        'audience',
+                        nextLabel,
+                        settings.audienceOutputMode ?? 'cover-display',
+                      );
+                    }
+                  }}
                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-zinc-200 outline-none"
                 >
-                  <option value="">Manual Placement (Default)</option>
+                  <option value="">Auto External / Manual</option>
                   {screens.map((s) => (
                     <option key={s.id} value={s.label}>
                       {s.label}
                     </option>
                   ))}
                 </select>
+                <div className="mt-2 grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      { id: 'cover-display', label: 'Cover Display' },
+                      { id: 'windowed', label: 'Windowed' },
+                    ] as { id: OutputWindowMode; label: string }[]
+                  ).map((opt) => {
+                    const active = (settings.audienceOutputMode ?? 'cover-display') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          void updateSettings({ audienceOutputMode: opt.id });
+                          if (useLiveStore.getState().audienceConnected) {
+                            void launchOutputWindow(
+                              'audience',
+                              settings.audienceScreenLabel,
+                              opt.id,
+                            );
+                          }
+                        }}
+                        className={`rounded-md px-2 py-1 text-[10px] font-semibold transition ${
+                          active
+                            ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/50'
+                            : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void launchOutputWindow(
+                        'audience',
+                        settings.audienceScreenLabel,
+                        settings.audienceOutputMode ?? 'cover-display',
+                      )
+                    }
+                    className="flex-1 rounded-md bg-emerald-600/80 py-1 text-[10px] font-semibold text-white hover:bg-emerald-500"
+                  >
+                    Enable / Focus
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void closeOutputWindow('audience')}
+                    className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[10px] text-zinc-400 hover:border-rose-500/40 hover:text-rose-300"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className="mb-1 block text-zinc-400">Stage Confidence Monitor</label>
+
+              <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-2.5">
+                <label className="mb-1 block font-medium text-zinc-300">
+                  Stage Confidence Monitor
+                </label>
                 <select
                   value={settings.stageScreenLabel ?? ''}
-                  onChange={(e) =>
-                    void updateSettings({ stageScreenLabel: e.target.value || undefined })
-                  }
+                  onChange={(e) => {
+                    const nextLabel = e.target.value || undefined;
+                    void updateSettings({ stageScreenLabel: nextLabel });
+                    if (useLiveStore.getState().stageConnected) {
+                      void launchOutputWindow(
+                        'stage',
+                        nextLabel,
+                        settings.stageOutputMode ?? 'cover-display',
+                      );
+                    }
+                  }}
                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-zinc-200 outline-none"
                 >
-                  <option value="">Manual Placement (Default)</option>
+                  <option value="">Auto External / Manual</option>
                   {screens.map((s) => (
                     <option key={s.id} value={s.label}>
                       {s.label}
                     </option>
                   ))}
                 </select>
+                <div className="mt-2 grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      { id: 'cover-display', label: 'Cover Display' },
+                      { id: 'windowed', label: 'Windowed' },
+                    ] as { id: OutputWindowMode; label: string }[]
+                  ).map((opt) => {
+                    const active = (settings.stageOutputMode ?? 'cover-display') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          void updateSettings({ stageOutputMode: opt.id });
+                          if (useLiveStore.getState().stageConnected) {
+                            void launchOutputWindow('stage', settings.stageScreenLabel, opt.id);
+                          }
+                        }}
+                        className={`rounded-md px-2 py-1 text-[10px] font-semibold transition ${
+                          active
+                            ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-500/50'
+                            : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void launchOutputWindow(
+                        'stage',
+                        settings.stageScreenLabel,
+                        settings.stageOutputMode ?? 'cover-display',
+                      )
+                    }
+                    className="flex-1 rounded-md bg-emerald-600/80 py-1 text-[10px] font-semibold text-white hover:bg-emerald-500"
+                  >
+                    Enable / Focus
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void closeOutputWindow('stage')}
+                    className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[10px] text-zinc-400 hover:border-rose-500/40 hover:text-rose-300"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
+            <p className="mt-2.5 text-[11px] text-zinc-400">
+              In <strong>Cover Display</strong> mode, enabling Audience or Stage covers the assigned
+              target display borderlessly with zero windowed flash. Switch to{' '}
+              <strong>Windowed</strong> anytime for single-screen testing or manual resizing.
+            </p>
           </section>
 
           {/* Video Audio Output Routing */}

@@ -380,29 +380,88 @@ function createMainWindow() {
   });
 }
 
-function openOutputWindow(target, preferredLabel) {
-  const existing = outputWindows[target];
-  if (existing && !existing.isDestroyed()) {
-    existing.focus();
-    return { opened: true, reused: true };
+const outputWindowMeta = {
+  audience: null,
+  stage: null,
+};
+
+function openOutputWindow(target, preferredLabel, outputMode = 'cover-display') {
+  const mode = outputMode === 'windowed' ? 'windowed' : 'cover-display';
+  const displays = listDisplays();
+  const externalDisplays = displays.filter((d) => !d.isPrimary);
+
+  let chosen = preferredLabel ? displays.find((d) => d.label === preferredLabel) : null;
+  if (!chosen && mode === 'cover-display') {
+    if (target === 'audience' && externalDisplays[0]) {
+      chosen = externalDisplays[0];
+    } else if (target === 'stage' && externalDisplays[1]) {
+      chosen = externalDisplays[1];
+    }
   }
 
-  const displays = listDisplays();
-  const chosen = preferredLabel ? displays.find((d) => d.label === preferredLabel) : null;
-  const goFullscreenOnDisplay = Boolean(chosen && !chosen.isPrimary);
+  const coverDisplay = mode === 'cover-display' && Boolean(chosen);
+
+  const existing = outputWindows[target];
+  const prevMeta = outputWindowMeta[target];
+  if (existing && !existing.isDestroyed()) {
+    const sameConfig =
+      prevMeta &&
+      prevMeta.coverDisplay === coverDisplay &&
+      prevMeta.displayId === (chosen ? chosen.id : null);
+
+    if (sameConfig) {
+      if (coverDisplay && chosen) {
+        existing.setBounds({
+          x: chosen.left,
+          y: chosen.top,
+          width: chosen.width,
+          height: chosen.height,
+        });
+        existing.showInactive();
+      } else {
+        existing.focus();
+      }
+      return { opened: true, reused: true, fullscreen: coverDisplay, mode };
+    }
+
+    // Output mode or target display changed -> cleanly recreate window with zero flicker
+    outputWindows[target] = null;
+    outputWindowMeta[target] = null;
+    existing.destroy();
+  }
+
+  const fallbackW = target === 'audience' ? 1280 : 1024;
+  const fallbackH = target === 'audience' ? 720 : 640;
+  const targetForWindowed = chosen || displays.find((d) => d.isPrimary) || displays[0];
+  const winX = coverDisplay
+    ? chosen.left
+    : targetForWindowed
+      ? Math.round(targetForWindowed.availLeft + Math.max(24, (targetForWindowed.availWidth - fallbackW) / 2))
+      : undefined;
+  const winY = coverDisplay
+    ? chosen.top
+    : targetForWindowed
+      ? Math.round(targetForWindowed.availTop + Math.max(24, (targetForWindowed.availHeight - fallbackH) / 2))
+      : undefined;
 
   const winOptions = {
     title:
       target === 'audience' ? 'DullPresenter — Audience Output' : 'DullPresenter — Stage Display',
     backgroundColor: '#000000',
     icon: getAppIcon(),
+    show: false, // Never flash a windowed frame before covering the target display
     autoHideMenuBar: true,
-    frame: !goFullscreenOnDisplay,
-    fullscreen: goFullscreenOnDisplay,
-    x: chosen ? chosen.left : undefined,
-    y: chosen ? chosen.top : undefined,
-    width: chosen ? chosen.width : target === 'audience' ? 1280 : 1024,
-    height: chosen ? chosen.height : target === 'audience' ? 720 : 640,
+    frame: !coverDisplay,
+    resizable: !coverDisplay,
+    movable: !coverDisplay,
+    minimizable: !coverDisplay,
+    maximizable: !coverDisplay,
+    fullscreenable: true,
+    enableLargerThanScreen: coverDisplay,
+    x: winX,
+    y: winY,
+    width: coverDisplay ? chosen.width : fallbackW,
+    height: coverDisplay ? chosen.height : fallbackH,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -414,19 +473,42 @@ function openOutputWindow(target, preferredLabel) {
   const win = new BrowserWindow(winOptions);
   win.setMenuBarVisibility(false);
 
-  if (chosen && goFullscreenOnDisplay) {
-    win.setBounds({ x: chosen.left, y: chosen.top, width: chosen.width, height: chosen.height });
-    win.setFullScreen(true);
-  }
+  win.once('ready-to-show', () => {
+    if (win.isDestroyed()) return;
+    if (coverDisplay && chosen) {
+      win.setBounds({
+        x: chosen.left,
+        y: chosen.top,
+        width: chosen.width,
+        height: chosen.height,
+      });
+      win.setAlwaysOnTop(true, 'screen-saver');
+      if (process.platform === 'darwin') {
+        win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      }
+      // Show covering the entire target display immediately without stealing Operator keyboard focus
+      win.showInactive();
+    } else {
+      win.show();
+    }
+  });
 
   win.loadURL(`${appOrigin}/?view=${target}`);
 
   win.on('closed', () => {
-    outputWindows[target] = null;
+    if (outputWindows[target] === win) {
+      outputWindows[target] = null;
+      outputWindowMeta[target] = null;
+    }
   });
 
   outputWindows[target] = win;
-  return { opened: true, reused: false, fullscreen: goFullscreenOnDisplay };
+  outputWindowMeta[target] = {
+    coverDisplay,
+    mode,
+    displayId: chosen ? chosen.id : null,
+  };
+  return { opened: true, reused: false, fullscreen: coverDisplay, mode };
 }
 
 // Single-instance lock ensures persistent IndexedDB/OPFS port & focuses existing window if relaunched
@@ -486,9 +568,9 @@ if (!gotLock) {
     }
 
     ipcMain.handle('dp:get-displays', () => listDisplays());
-    ipcMain.handle('dp:open-output', (_event, target, preferredLabel) => {
+    ipcMain.handle('dp:open-output', (_event, target, preferredLabel, outputMode) => {
       if (target !== 'audience' && target !== 'stage') return { opened: false };
-      return openOutputWindow(target, preferredLabel);
+      return openOutputWindow(target, preferredLabel, outputMode);
     });
     ipcMain.handle('dp:close-output', (_event, target) => {
       const win = outputWindows[target];
@@ -496,6 +578,7 @@ if (!gotLock) {
         win.close();
       }
       outputWindows[target] = null;
+      outputWindowMeta[target] = null;
       return true;
     });
     ipcMain.handle('dp:toggle-fullscreen', (event) => {
@@ -507,7 +590,11 @@ if (!gotLock) {
     });
     ipcMain.handle('dp:is-fullscreen', (event) => {
       const win = BrowserWindow.fromWebContents(event.sender);
-      return win ? win.isFullScreen() : false;
+      if (!win) return false;
+      const isCovering =
+        (outputWindows.audience === win && Boolean(outputWindowMeta.audience?.coverDisplay)) ||
+        (outputWindows.stage === win && Boolean(outputWindowMeta.stage?.coverDisplay));
+      return isCovering || win.isFullScreen();
     });
 
     // NDI Screens IPC

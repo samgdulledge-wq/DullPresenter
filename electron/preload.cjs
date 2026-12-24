@@ -4,8 +4,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
   platform: process.platform,
   getDisplays: () => ipcRenderer.invoke('dp:get-displays'),
-  openOutputWindow: (target, preferredLabel) =>
-    ipcRenderer.invoke('dp:open-output', target, preferredLabel),
+  openOutputWindow: (target, preferredLabel, outputMode) =>
+    ipcRenderer.invoke('dp:open-output', target, preferredLabel, outputMode),
   closeOutputWindow: (target) => ipcRenderer.invoke('dp:close-output', target),
   toggleFullscreen: () => ipcRenderer.invoke('dp:toggle-fullscreen'),
   isFullscreen: () => ipcRenderer.invoke('dp:is-fullscreen'),

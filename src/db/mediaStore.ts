@@ -293,12 +293,14 @@ export async function importMediaFile(
 ): Promise<{ asset: MediaAsset; deduplicated: boolean }> {
   const contentHash = await computeContentHash(file);
   const defaultFolderId =
-    options?.folderId ??
-    (category === 'foreground-video'
-      ? 'folder_foreground_videos'
-      : category === 'graphic'
-        ? 'folder_notice_graphics'
-        : 'folder_lyric_backgrounds');
+    category === 'presentation-asset'
+      ? undefined
+      : (options?.folderId ??
+        (category === 'foreground-video'
+          ? 'folder_foreground_videos'
+          : category === 'graphic'
+            ? 'folder_notice_graphics'
+            : 'folder_lyric_backgrounds'));
 
   if (!options?.skipDedupe) {
     const existing = await db.mediaAssets

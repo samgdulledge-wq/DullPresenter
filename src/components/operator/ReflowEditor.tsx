@@ -1,8 +1,9 @@
-import { ArrowLeft, Check, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { useToastStore } from '../../store/useToastStore';
 import type { Song, SongArrangement } from '../../types/models';
+import { DND_MIME, getDragJson, setDragJson } from '../../utils/dnd';
 import { createId } from '../../utils/hash';
 import {
   parseReflowLyrics,
@@ -31,6 +32,8 @@ export function ReflowEditor() {
   const [arrangements, setArrangements] = useState<SongArrangement[]>([]);
   const [activeArrId, setActiveArrId] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [dragChipIndex, setDragChipIndex] = useState<number | null>(null);
+  const [dropChipIndex, setDropChipIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (!activeSong) return;
@@ -251,17 +254,22 @@ export function ReflowEditor() {
               </button>
             </div>
 
-            {/* Available sections to click & append */}
+            {/* Available sections to click or drag into sequence */}
             <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-zinc-500">Click to add:</span>
+              <span className="text-[11px] text-zinc-500">Click or drag to add:</span>
               {parsedSections.map((sec) => {
                 const c = SECTION_COLORS[sec.groupType];
                 return (
                   <button
                     key={sec.id}
                     type="button"
+                    draggable
+                    onDragStart={(e) => {
+                      setDragJson(e.dataTransfer, DND_MIME.ARRANGEMENT_SECTION, { sectionId: sec.id });
+                      e.dataTransfer.effectAllowed = 'copy';
+                    }}
                     onClick={() => updateCurrentArrangement([...currentArr.sectionIds, sec.id])}
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold text-white transition hover:brightness-110 ${c.headerBg}`}
+                    className={`cursor-grab rounded-md px-2 py-0.5 text-[11px] font-semibold text-white transition hover:brightness-110 active:cursor-grabbing ${c.headerBg}`}
                   >
                     + {sec.label}
                   </button>
@@ -269,8 +277,23 @@ export function ReflowEditor() {
               })}
             </div>
 
-            {/* Current Sequence Chips */}
-            <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 p-2">
+            {/* Current Sequence Chips (Drag to reorder) */}
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const fromSec = getDragJson<{ sectionId: string }>(
+                  e.dataTransfer,
+                  DND_MIME.ARRANGEMENT_SECTION,
+                );
+                if (fromSec?.sectionId) {
+                  updateCurrentArrangement([...currentArr.sectionIds, fromSec.sectionId]);
+                }
+                setDragChipIndex(null);
+                setDropChipIndex(null);
+              }}
+              className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 p-2"
+            >
               {currentArr.sectionIds
                 .filter((id) => sectionMap.has(id))
                 .map((secId, idx) => {
@@ -279,8 +302,47 @@ export function ReflowEditor() {
                   return (
                     <span
                       key={`${secId}-${idx}`}
-                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-white ${c.headerBg}`}
+                      draggable
+                      onDragStart={(e) => {
+                        setDragChipIndex(idx);
+                        setDragJson(e.dataTransfer, DND_MIME.ARRANGEMENT_CHIP, { fromIndex: idx });
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDropChipIndex(idx);
+                      }}
+                      onDragLeave={() => setDropChipIndex(null)}
+                      onDragEnd={() => {
+                        setDragChipIndex(null);
+                        setDropChipIndex(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const fromSec = getDragJson<{ sectionId: string }>(
+                          e.dataTransfer,
+                          DND_MIME.ARRANGEMENT_SECTION,
+                        );
+                        const next = [...currentArr.sectionIds];
+                        if (fromSec?.sectionId) {
+                          next.splice(idx, 0, fromSec.sectionId);
+                          updateCurrentArrangement(next);
+                        } else if (dragChipIndex !== null && dragChipIndex !== idx) {
+                          const [moved] = next.splice(dragChipIndex, 1);
+                          next.splice(idx, 0, moved);
+                          updateCurrentArrangement(next);
+                        }
+                        setDragChipIndex(null);
+                        setDropChipIndex(null);
+                      }}
+                      className={`inline-flex cursor-grab items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-white transition active:cursor-grabbing ${c.headerBg} ${
+                        dropChipIndex === idx ? 'ring-2 ring-amber-400' : ''
+                      }`}
+                      title="Drag to reorder arrangement section"
                     >
+                      <GripVertical className="h-3 w-3 opacity-70" />
                       <span>{sec.label}</span>
                       <button
                         type="button"

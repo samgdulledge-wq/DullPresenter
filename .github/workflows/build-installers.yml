@@ -154,7 +154,7 @@ jobs:
       attestations: write
       id-token: write
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
       REUSE_RUN_ID: ${{ inputs.reuse_run_id }}
     steps:
       - name: Checkout repository
@@ -246,22 +246,26 @@ jobs:
           # Immutable-Release safe transactional flow: Draft -> Upload all assets -> Publish
           publish_transactional() {
             echo "Creating draft release ${TAG}..."
-            DRAFT_ID=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" \
+            CREATE_RESP=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" \
               -f tag_name="${TAG}" \
               -f target_commitish="${TARGET_SHA}" \
               -f name="DullPresenter ${TAG}" \
               -F body=@release-notes.md \
               -F draft=true \
-              -F prerelease=false \
-              --jq '.id')
+              -F prerelease=false) || {
+              echo "ERROR: POST /releases failed."
+              return 1
+            }
 
-            if [ -z "${DRAFT_ID}" ]; then
-              echo "Failed to obtain draft release ID."
+            DRAFT_ID=$(printf '%s' "${CREATE_RESP}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); process.stdout.write(String(d.id || ''));" 2>/dev/null || true)
+            UPLOAD_URL=$(printf '%s' "${CREATE_RESP}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); process.stdout.write(String(d.upload_url || '').replace(/\{\?name,label\}$/, ''));" 2>/dev/null || true)
+
+            if ! [[ "${DRAFT_ID}" =~ ^[0-9]+$ ]] || [ -z "${UPLOAD_URL}" ]; then
+              echo "ERROR: Invalid draft release response: ${CREATE_RESP}"
               return 1
             fi
             echo "Created draft release id=${DRAFT_ID}. Uploading assets..."
 
-            UPLOAD_URL=$(gh api "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}" --jq '.upload_url' | sed 's/{?name,label}//')
             for asset in artifacts/*; do
               [ -f "$asset" ] || continue
               NAME=$(basename "$asset")
@@ -271,13 +275,19 @@ jobs:
                 -H "Accept: application/vnd.github+json" \
                 -H "Content-Type: application/octet-stream" \
                 --data-binary @"${asset}" \
-                "${UPLOAD_URL}?name=${NAME}" >/dev/null
+                "${UPLOAD_URL}?name=${NAME}" >/dev/null || {
+                echo "ERROR: Failed to upload ${NAME}"
+                return 1
+              }
             done
 
             echo "Publishing release ${TAG} (id=${DRAFT_ID}) as latest..."
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}" \
               -F draft=false \
-              -f make_latest="true" >/dev/null
+              -f make_latest="true" >/dev/null || {
+              echo "ERROR: Failed to publish draft release ${DRAFT_ID}"
+              return 1
+            }
             echo "Successfully published DullPresenter ${TAG}!"
           }
 
@@ -299,5 +309,6 @@ jobs:
           done
 
           echo "Diagnostics: checking token permissions on repo..."
-          gh api -i "repos/${GITHUB_REPOSITORY}" 2>&1 | grep -iE "^(HTTP/|x-accepted|x-oauth)" || true
+          gh api -i -X POST "repos/${GITHUB_REPOSITORY}/releases" \
+            -f tag_name="${TAG}" -f draft=true 2>&1 | head -n 30 || true
           exit 1

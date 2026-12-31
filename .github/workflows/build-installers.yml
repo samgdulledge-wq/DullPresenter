@@ -146,7 +146,11 @@ jobs:
     needs:
       - build-windows
       - build-macos
-    if: ${{ !failure() && !cancelled() }}
+    if: >-
+      ${{
+        (inputs.reuse_run_id != '' && needs.build-windows.result == 'skipped' && needs.build-macos.result == 'skipped')
+        || (needs.build-windows.result == 'success' && needs.build-macos.result == 'success')
+      }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -185,8 +189,18 @@ jobs:
             cp docs/DullPresenter-User-Manual.pdf artifacts/DullPresenter-User-Manual.pdf
           fi
 
-      - name: List release assets
-        run: ls -lh artifacts/
+      - name: List and verify all platform release assets
+        run: |
+          ls -lh artifacts/
+          ls artifacts/*Setup*.exe artifacts/*Portable*.exe >/dev/null 2>&1 || {
+            echo "ERROR: Missing Windows .exe installers in artifacts/ — aborting release!"
+            exit 1
+          }
+          ls artifacts/*-mac-arm64.dmg artifacts/*-mac-x64.dmg artifacts/*-mac-arm64.zip artifacts/*-mac-x64.zip >/dev/null 2>&1 || {
+            echo "ERROR: Missing macOS .dmg/.zip installers in artifacts/ — aborting release!"
+            exit 1
+          }
+          echo "Verified Windows (.exe) and macOS (arm64 + x64 .dmg/.zip) installers are all present."
 
       - name: Create or publish GitHub Release (Immutable-Release safe)
         run: |

@@ -4,7 +4,7 @@ Offline-first church presentation desktop app for **Windows** and **macOS**.
 
 > **[Download the Illustrated Setup & Operator User Manual (PDF)](docs/DullPresenter-User-Manual.pdf)** — also built directly into the app via the **Manual** button in the top bar, alongside an interactive click-through **Tutorial** for first-time operators.
 
-## Features (v0.2.1)
+## Features (v0.2.2)
 
 - **3 Synced Displays** via zero-latency `BroadcastChannel` (`dullpresenter-sync`):
   - **Operator Console (`/`)**: Library (`Songs`, `Notices`, `Presentations`, `Videos`), **ProPresenter-style Continuous Event View** stacking every song, notice deck, PowerPoint presentation, and video seamlessly top-to-bottom (with Focused Cue toggle & S/M/L slide zoom), **drag-and-drop throughout**, **universal element & per-slide auto-loop timers**, **customisable Media Bin folders** (`Lyric Backgrounds`, `Notices Graphics`, `Preach Slides`, `Foreground Videos`, plus custom folders), live Audience & Stage monitors, and independent Clear Layer controls (`F1`–`F4`).

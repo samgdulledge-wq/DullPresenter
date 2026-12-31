@@ -15,9 +15,18 @@ on:
       - 'vite.config.ts'
       - 'tsconfig*.json'
   workflow_dispatch:
+    inputs:
+      reuse_run_id:
+        description: 'Optional: Actions run ID to reuse already-built Windows & macOS installers (skips rebuild)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
+  actions: read
+  attestations: write
+  id-token: write
 
 concurrency:
   group: build-installers-${{ github.ref }}
@@ -26,6 +35,7 @@ concurrency:
 jobs:
   build-windows:
     name: Build Windows (.exe)
+    if: ${{ inputs.reuse_run_id == '' }}
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -58,6 +68,7 @@ jobs:
 
   build-macos:
     name: Build macOS (.dmg & .zip)
+    if: ${{ inputs.reuse_run_id == '' }}
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -135,16 +146,35 @@ jobs:
     needs:
       - build-windows
       - build-macos
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+      attestations: write
+      id-token: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REUSE_RUN_ID: ${{ inputs.reuse_run_id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Download built installers
+      - name: Download built installers (current run)
+        if: ${{ inputs.reuse_run_id == '' }}
         uses: actions/download-artifact@v4
         with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Download built installers (reused run)
+        if: ${{ inputs.reuse_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.reuse_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts
           merge-multiple: true
 
@@ -157,11 +187,20 @@ jobs:
       - name: List release assets
         run: ls -lh artifacts/
 
-      - name: Create or update GitHub Release
+      - name: Create or publish GitHub Release (Immutable-Release safe)
         run: |
           VERSION=$(node -p "require('./package.json').version")
           TAG="v${VERSION}"
-          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+
+          TARGET_SHA="${GITHUB_SHA}"
+          if [ -n "${REUSE_RUN_ID}" ]; then
+            RUN_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${REUSE_RUN_ID}" --jq '.head_sha' 2>/dev/null || true)
+            if [ -n "${RUN_SHA}" ]; then
+              TARGET_SHA="${RUN_SHA}"
+            fi
+          fi
+          SHORT_SHA=$(echo "${TARGET_SHA}" | cut -c1-7)
+          echo "Publishing ${TAG} targeting commit ${SHORT_SHA}..."
 
           cat <<EOF > release-notes.md
           Automated Windows (\`.exe\`) and macOS (\`.dmg\` / \`.zip\` for Apple Silicon \`arm64\` & Intel \`x64\`) installers built from commit \`${SHORT_SHA}\`.
@@ -177,37 +216,88 @@ jobs:
           3. Launch **DullPresenter** normally from Applications.
           EOF
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -fa "${TAG}" -m "DullPresenter ${TAG} (${SHORT_SHA})"
-          git push origin "refs/tags/${TAG}" --force
+          # Remove any leftover draft release for this tag from an interrupted prior attempt
+          DRAFT_IDS=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" --jq ".[] | select(.draft == true and .tag_name == \"${TAG}\") | .id" 2>/dev/null || true)
+          for did in ${DRAFT_IDS}; do
+            echo "Cleaning up leftover draft release id=${did} for ${TAG}..."
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${did}" || true
+          done
 
-          # Give GitHub's tag index a moment to settle before calling the Releases API
-          sleep 5
+          # Check if a published release already exists for this tag
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; updating metadata..."
+            gh release edit "${TAG}" --title "DullPresenter ${TAG}" --notes-file release-notes.md --latest
+            exit 0
+          fi
 
-          publish_release() {
-            if gh release view "${TAG}" >/dev/null 2>&1; then
-              gh release upload "${TAG}" artifacts/* --clobber
-              gh release edit "${TAG}" --title "DullPresenter ${TAG}" --notes-file release-notes.md --latest
-            else
-              gh release create "${TAG}" artifacts/* \
-                --target "${GITHUB_SHA}" \
-                --title "DullPresenter ${TAG}" \
-                --notes-file release-notes.md \
-                --latest
+          # Ensure tag exists on remote pointing to TARGET_SHA (avoid unnecessary force-push if already matching)
+          EXISTING_TAG_COMMIT=$(git rev-list -n 1 "refs/tags/${TAG}" 2>/dev/null || true)
+          if [ "${EXISTING_TAG_COMMIT}" != "${TARGET_SHA}" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -fa "${TAG}" "${TARGET_SHA}" -m "DullPresenter ${TAG} (${SHORT_SHA})"
+            git push origin "refs/tags/${TAG}" --force
+            echo "Waiting 5s for GitHub tag index to settle..."
+            sleep 5
+          else
+            echo "Tag ${TAG} already points to ${SHORT_SHA}; skipping tag push."
+          fi
+
+          # Immutable-Release safe transactional flow: Draft -> Upload all assets -> Publish
+          publish_transactional() {
+            echo "Creating draft release ${TAG}..."
+            DRAFT_ID=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" \
+              -f tag_name="${TAG}" \
+              -f target_commitish="${TARGET_SHA}" \
+              -f name="DullPresenter ${TAG}" \
+              -F body=@release-notes.md \
+              -F draft=true \
+              -F prerelease=false \
+              --jq '.id')
+
+            if [ -z "${DRAFT_ID}" ]; then
+              echo "Failed to obtain draft release ID."
+              return 1
             fi
+            echo "Created draft release id=${DRAFT_ID}. Uploading assets..."
+
+            UPLOAD_URL=$(gh api "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}" --jq '.upload_url' | sed 's/{?name,label}//')
+            for asset in artifacts/*; do
+              [ -f "$asset" ] || continue
+              NAME=$(basename "$asset")
+              echo "  Uploading ${NAME}..."
+              curl -fsSL -X POST \
+                -H "Authorization: Bearer ${GH_TOKEN}" \
+                -H "Accept: application/vnd.github+json" \
+                -H "Content-Type: application/octet-stream" \
+                --data-binary @"${asset}" \
+                "${UPLOAD_URL}?name=${NAME}" >/dev/null
+            done
+
+            echo "Publishing release ${TAG} (id=${DRAFT_ID}) as latest..."
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}" \
+              -F draft=false \
+              -f make_latest="true" >/dev/null
+            echo "Successfully published DullPresenter ${TAG}!"
           }
 
-          # Retry transient GitHub API 5xx errors automatically
-          for attempt in 1 2 3 4; do
-            if publish_release; then
+          for attempt in 1 2 3; do
+            if publish_transactional; then
               exit 0
             fi
-            if [ "$attempt" -lt 4 ]; then
+            echo "Publish attempt ${attempt} failed."
+            # Clean up any partial draft before retrying
+            PARTIAL_IDS=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" --jq ".[] | select(.draft == true and .tag_name == \"${TAG}\") | .id" 2>/dev/null || true)
+            for pid in ${PARTIAL_IDS}; do
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${pid}" || true
+            done
+            if [ "$attempt" -lt 3 ]; then
               wait_secs=$((attempt * 10))
-              echo "Release publish attempt ${attempt} failed (possible transient GitHub API error); retrying in ${wait_secs}s..."
+              echo "Retrying in ${wait_secs}s..."
               sleep "${wait_secs}"
             fi
           done
-          echo "Failed to publish release ${TAG} after 4 attempts."
+
+          echo "Diagnostics: checking token permissions on repo..."
+          gh api -i "repos/${GITHUB_REPOSITORY}" 2>&1 | grep -iE "^(HTTP/|x-accepted|x-oauth)" || true
           exit 1

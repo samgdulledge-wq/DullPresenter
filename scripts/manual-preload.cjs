@@ -89,7 +89,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     currentVersion: APP_VERSION,
     latestVersion: APP_VERSION,
     releaseNotes:
-      '• Pre-1.0 0.x versioning (v0.2.0) — Windows & macOS Desktop\n• Fixed macOS/Windows Presenter window minimising on display enable\n• Built-in offline Manual + interactive click-through Tutorial\n• Customisable User Profiles (shared library) & Stage hide/minimise',
+      '• Pre-1.0 0.x versioning (v0.2.1) — Windows & macOS Desktop\n• Fixed macOS/Windows Presenter window minimising on display enable\n• Built-in offline Manual + interactive click-through Tutorial\n• Customisable User Profiles (shared library) & Stage hide/minimise',
     downloadUrl: `${REPO_URL}/releases/download/v${APP_VERSION}/DullPresenter-Setup-${APP_VERSION}.exe`,
     assetName: `DullPresenter-Setup-${APP_VERSION}.exe`,
     assetSize: 139120023,

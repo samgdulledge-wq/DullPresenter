@@ -154,7 +154,7 @@ jobs:
       attestations: write
       id-token: write
     env:
-      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       ACTIONS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REUSE_RUN_ID: ${{ inputs.reuse_run_id }}
     steps:
@@ -208,7 +208,7 @@ jobs:
 
           # Verify token authentication upfront before touching tags or releases
           if ! gh api "repos/${GITHUB_REPOSITORY}" >/dev/null; then
-            echo "ERROR: GH_TOKEN authentication failed (HTTP 401/403). Check your RELEASE_TOKEN secret in Settings -> Secrets and variables -> Actions (make sure the full token was copied cleanly without extra text)."
+            echo "ERROR: GITHUB_TOKEN authentication failed."
             exit 1
           fi
 

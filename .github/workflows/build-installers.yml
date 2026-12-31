@@ -182,13 +182,32 @@ jobs:
           git tag -fa "${TAG}" -m "DullPresenter ${TAG} (${SHORT_SHA})"
           git push origin "refs/tags/${TAG}" --force
 
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" artifacts/* --clobber
-            gh release edit "${TAG}" --title "DullPresenter ${TAG}" --notes-file release-notes.md --latest
-          else
-            gh release create "${TAG}" artifacts/* \
-              --target "${GITHUB_SHA}" \
-              --title "DullPresenter ${TAG}" \
-              --notes-file release-notes.md \
-              --latest
-          fi
+          # Give GitHub's tag index a moment to settle before calling the Releases API
+          sleep 5
+
+          publish_release() {
+            if gh release view "${TAG}" >/dev/null 2>&1; then
+              gh release upload "${TAG}" artifacts/* --clobber
+              gh release edit "${TAG}" --title "DullPresenter ${TAG}" --notes-file release-notes.md --latest
+            else
+              gh release create "${TAG}" artifacts/* \
+                --target "${GITHUB_SHA}" \
+                --title "DullPresenter ${TAG}" \
+                --notes-file release-notes.md \
+                --latest
+            fi
+          }
+
+          # Retry transient GitHub API 5xx errors automatically
+          for attempt in 1 2 3 4; do
+            if publish_release; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              wait_secs=$((attempt * 10))
+              echo "Release publish attempt ${attempt} failed (possible transient GitHub API error); retrying in ${wait_secs}s..."
+              sleep "${wait_secs}"
+            fi
+          done
+          echo "Failed to publish release ${TAG} after 4 attempts."
+          exit 1

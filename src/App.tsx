@@ -1,28 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QuickJumpModal } from './components/common/QuickJumpModal';
 import { ToastContainer } from './components/common/ToastContainer';
 import { DisplaySettingsModal } from './components/operator/DisplaySettingsModal';
 import { FeedbackModal } from './components/operator/FeedbackModal';
 import { LeftSidebar } from './components/operator/LeftSidebar';
+import { ManualViewerModal } from './components/operator/ManualViewerModal';
 import { MediaBin } from './components/operator/MediaBin';
 import { NdiPanelModal } from './components/operator/NdiPanelModal';
 import { NoticeSlideEditor } from './components/operator/NoticeSlideEditor';
+import { ProfileLayoutModal } from './components/operator/ProfileLayoutModal';
 import { ReflowEditor } from './components/operator/ReflowEditor';
 import { RightControlDeck } from './components/operator/RightControlDeck';
 import { SlideGrid } from './components/operator/SlideGrid';
 import { ThemeEditor } from './components/operator/ThemeEditor';
 import { TopBar } from './components/operator/TopBar';
+import { TutorialOverlay } from './components/operator/TutorialOverlay';
 import { UpdateModal } from './components/operator/UpdateModal';
 import { AudienceWindow } from './components/outputs/AudienceWindow';
 import { StageWindow } from './components/outputs/StageWindow';
 import { useLibraryStore } from './store/useLibraryStore';
 import { useLiveStore } from './store/useLiveStore';
-import { useToastStore } from './store/useToastStore';
 import { syncBus } from './sync/broadcastSync';
 import type { NdiStatusSnapshot } from './types/models';
-import { importServiceBundle } from './utils/bundle';
 import { isDesktopApp } from './utils/displayManager';
 import { checkForAppUpdates, type UpdateCheckResult } from './utils/updateChecker';
+import { getActiveUserProfile } from './utils/userProfiles';
 
 function detectWindowView(): 'operator' | 'audience' | 'stage' {
   const params = new URLSearchParams(window.location.search);
@@ -42,9 +44,9 @@ function detectWindowView(): 'operator' | 'audience' | 'stage' {
 function OperatorConsole() {
   const ready = useLibraryStore((s) => s.ready);
   const initialize = useLibraryStore((s) => s.initialize);
-  const reloadAll = useLibraryStore((s) => s.reloadAll);
   const activeMode = useLibraryStore((s) => s.activeMode);
   const settings = useLibraryStore((s) => s.settings);
+  const updateActiveProfileLayout = useLibraryStore((s) => s.updateActiveProfileLayout);
 
   const broadcastSnapshot = useLiveStore((s) => s.broadcastSnapshot);
   const markPong = useLiveStore((s) => s.markPong);
@@ -62,16 +64,27 @@ function OperatorConsole() {
   const clearBackground = useLiveStore((s) => s.clearBackground);
   const clearVideo = useLiveStore((s) => s.clearVideo);
 
-  const pushToast = useToastStore((s) => s.push);
-
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [ndiOpen, setNdiOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [profilesOpen, setProfilesOpen] = useState(false);
   const [ndiStatus, setNdiStatus] = useState<NdiStatusSnapshot | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
+
+  // Smooth live panel-resize overrides while dragging vertical panel borders
+  const [dragLeftWidth, setDragLeftWidth] = useState<number | null>(null);
+  const [dragRightWidth, setDragRightWidth] = useState<number | null>(null);
+  const autoTutorialCheckedRef = useRef(false);
+
+  const activeProfile = getActiveUserProfile(settings);
+  const layout = activeProfile.layout;
+  const effectiveLeftWidth = dragLeftWidth ?? layout.leftSidebarWidth;
+  const effectiveRightWidth = dragRightWidth ?? layout.rightDeckWidth;
 
   // Poll NDI status periodically in Electron desktop mode so TopBar pill stays live
   useEffect(() => {
@@ -100,6 +113,17 @@ function OperatorConsole() {
     void initialize();
   }, [initialize]);
 
+  // Show interactive click-through tutorial automatically on first launch
+  useEffect(() => {
+    if (!ready || autoTutorialCheckedRef.current) return;
+    autoTutorialCheckedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('skipTutorial') === '1') return;
+    if (!settings.tutorialCompleted) {
+      setTutorialOpen(true);
+    }
+  }, [ready, settings.tutorialCompleted]);
+
   // Apply persisted transition, clock, stage layout & audio output device once loaded
   useEffect(() => {
     if (!ready) return;
@@ -120,37 +144,6 @@ function OperatorConsole() {
     setStageLayout,
     setAudioOutputDeviceId,
   ]);
-
-  // PWA LaunchQueue File Handler (double-click .dullpresenter.zip on Windows/macOS/Googlebook OS)
-  useEffect(() => {
-    const win = window as unknown as {
-      launchQueue?: {
-        setConsumer: (
-          cb: (launchParams: { files: Array<{ getFile: () => Promise<File> }> }) => void,
-        ) => void;
-      };
-    };
-    if (!win.launchQueue) return;
-    win.launchQueue.setConsumer((launchParams) => {
-      if (!launchParams.files?.length) return;
-      void (async () => {
-        for (const handle of launchParams.files) {
-          try {
-            const file = await handle.getFile();
-            const summary = await importServiceBundle(file);
-            await reloadAll();
-            pushToast(
-              `Opened bundle "${file.name}": ${summary.playlistsImported} service(s), ${summary.songsImported} song(s)`,
-              'success',
-              5000,
-            );
-          } catch (err) {
-            pushToast(`Could not open bundle: ${(err as Error).message}`, 'error');
-          }
-        }
-      })();
-    });
-  }, [reloadAll, pushToast]);
 
   // BroadcastChannel coordinator loop (sync requests, heartbeats, video telemetry)
   useEffect(() => {
@@ -201,6 +194,7 @@ function OperatorConsole() {
   // Global Operator Keyboard Shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (tutorialOpen) return;
       const target = e.target as HTMLElement | null;
       const isTyping =
         target &&
@@ -261,7 +255,42 @@ function OperatorConsole() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeMode, clearAll, clearSlide, clearBackground, clearVideo, stepLiveSlide]);
+  }, [activeMode, tutorialOpen, clearAll, clearSlide, clearBackground, clearVideo, stepLiveSlide]);
+
+  const startPanelResize = (
+    panel: 'leftSidebar' | 'rightDeck',
+    direction: 1 | -1,
+    e: React.PointerEvent,
+  ) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const origW = panel === 'leftSidebar' ? effectiveLeftWidth : effectiveRightWidth;
+    let latestW = origW;
+
+    const onMove = (ev: PointerEvent) => {
+      const delta = (ev.clientX - startX) * direction;
+      const minW = panel === 'leftSidebar' ? 210 : 250;
+      const nextW = Math.max(minW, Math.min(440, Math.round(origW + delta)));
+      latestW = nextW;
+      if (panel === 'leftSidebar') setDragLeftWidth(nextW);
+      else setDragRightWidth(nextW);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (panel === 'leftSidebar') {
+        setDragLeftWidth(null);
+        void updateActiveProfileLayout({ leftSidebarWidth: latestW });
+      } else {
+        setDragRightWidth(null);
+        void updateActiveProfileLayout({ rightDeckWidth: latestW });
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   if (!ready) {
     return (
@@ -271,6 +300,51 @@ function OperatorConsole() {
     );
   }
 
+  const showLibraryPanel =
+    activeMode === 'reflow' || (activeMode === 'show' && layout.showLeftSidebar);
+  const showControlDeckPanel = activeMode === 'show' && layout.showRightDeck;
+  const swappedSides = activeMode === 'show' && layout.controlDeckSide === 'left';
+
+  const libraryBlock = showLibraryPanel ? (
+    <>
+      {swappedSides && (
+        <div
+          onPointerDown={(e) => startPanelResize('leftSidebar', -1, e)}
+          className="w-1 shrink-0 cursor-col-resize bg-zinc-900 transition hover:bg-amber-500/60"
+          title="Drag to resize Library & Service Order width"
+        />
+      )}
+      <LeftSidebar width={effectiveLeftWidth} side={swappedSides ? 'right' : 'left'} />
+      {!swappedSides && (
+        <div
+          onPointerDown={(e) => startPanelResize('leftSidebar', 1, e)}
+          className="w-1 shrink-0 cursor-col-resize bg-zinc-900 transition hover:bg-amber-500/60"
+          title="Drag to resize Library & Service Order width"
+        />
+      )}
+    </>
+  ) : null;
+
+  const controlDeckBlock = showControlDeckPanel ? (
+    <>
+      {!swappedSides && (
+        <div
+          onPointerDown={(e) => startPanelResize('rightDeck', -1, e)}
+          className="w-1 shrink-0 cursor-col-resize bg-zinc-900 transition hover:bg-amber-500/60"
+          title="Drag to resize Control Deck width"
+        />
+      )}
+      <RightControlDeck width={effectiveRightWidth} side={swappedSides ? 'left' : 'right'} />
+      {swappedSides && (
+        <div
+          onPointerDown={(e) => startPanelResize('rightDeck', 1, e)}
+          className="w-1 shrink-0 cursor-col-resize bg-zinc-900 transition hover:bg-amber-500/60"
+          title="Drag to resize Control Deck width"
+        />
+      )}
+    </>
+  ) : null;
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
       <TopBar
@@ -278,23 +352,23 @@ function OperatorConsole() {
         onOpenQuickJump={() => setQuickJumpOpen(true)}
         onOpenNdi={() => setNdiOpen(true)}
         onOpenFeedback={() => setFeedbackOpen(true)}
+        onOpenManual={() => setManualOpen(true)}
+        onOpenTutorial={() => setTutorialOpen(true)}
+        onOpenProfiles={() => setProfilesOpen(true)}
         onCheckUpdates={() => void handleCheckUpdates()}
         ndiStatus={ndiStatus}
-        updateAvailable={
-          updateResult?.status === 'update-available' ||
-          updateResult?.status === 'pwa-update-ready'
-        }
+        updateAvailable={updateResult?.status === 'update-available'}
         checkingUpdates={checkingUpdates}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {(activeMode === 'show' || activeMode === 'reflow') && <LeftSidebar />}
+        {swappedSides ? controlDeckBlock : libraryBlock}
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {activeMode === 'show' && (
             <>
               <SlideGrid />
-              <MediaBin />
+              {layout.showMediaBin && <MediaBin />}
             </>
           )}
           {activeMode === 'reflow' && <ReflowEditor />}
@@ -302,10 +376,21 @@ function OperatorConsole() {
           {activeMode === 'themes' && <ThemeEditor />}
         </main>
 
-        {activeMode === 'show' && <RightControlDeck />}
+        {swappedSides ? libraryBlock : controlDeckBlock}
       </div>
 
       <DisplaySettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <ProfileLayoutModal open={profilesOpen} onClose={() => setProfilesOpen(false)} />
+      <ManualViewerModal
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        onStartTutorial={() => setTutorialOpen(true)}
+      />
+      <TutorialOverlay
+        open={tutorialOpen}
+        onClose={() => setTutorialOpen(false)}
+        onOpenManual={() => setManualOpen(true)}
+      />
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <NdiPanelModal
         open={ndiOpen}

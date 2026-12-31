@@ -18,7 +18,7 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function buildManualHtml({ version, screenshotsDir }) {
+function buildManualHtml({ version, screenshotsDir, screenMode = false }) {
   const today = new Date().toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
@@ -40,7 +40,46 @@ function buildManualHtml({ version, screenshotsDir }) {
     updates: imgDataUri(screenshotsDir, '11-updates-modal.png'),
     feedback: imgDataUri(screenshotsDir, '12-feedback-modal.png'),
     quickJump: imgDataUri(screenshotsDir, '13-quick-jump.png'),
+    tutorial: imgDataUri(screenshotsDir, '14-tutorial.png'),
+    profiles: imgDataUri(screenshotsDir, '15-profiles-layout.png'),
   };
+
+  const screenModeCss = screenMode
+    ? `
+    body {
+      background: #f1f5f9;
+      padding: 20px;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .cover {
+      width: 100%;
+      max-width: 920px;
+      height: auto;
+      min-height: 0;
+      margin: 0 auto 24px auto;
+      border-radius: 16px;
+      padding: 36px 36px 28px 36px;
+    }
+    .chapter, .chapter-first {
+      max-width: 920px;
+      margin: 0 auto 24px auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 28px 34px;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+      page-break-before: auto !important;
+    }
+    .shot-frame.modal-shot img,
+    .shot-frame.medium img,
+    .shot-frame.compact img {
+      max-height: none !important;
+      width: auto;
+      max-width: 100%;
+    }
+  `
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -624,6 +663,7 @@ function buildManualHtml({ version, screenshotsDir }) {
       align-items: center;
       justify-content: center;
     }
+    ${screenModeCss}
   </style>
 </head>
 <body>
@@ -640,16 +680,16 @@ function buildManualHtml({ version, screenshotsDir }) {
       <div class="cover-title">Setup &amp; Operator<br />User Manual</div>
       <p class="cover-subtitle">
         Complete step-by-step guide to installing, configuring, and running church worship lyrics,
-        motion backgrounds, notice decks, PowerPoint presentations, videos, stage displays, and NDI
-        network outputs on Windows, macOS, and Googlebook OS.
+        motion backgrounds, notice decks, PowerPoint presentations, videos, customisable operator
+        profiles, stage displays, and NDI network outputs on Windows and macOS.
       </p>
 
       <div class="platform-badges">
         <span class="p-badge">Windows 10 / 11 (x64)</span>
         <span class="p-badge">macOS Apple Silicon &amp; Intel</span>
-        <span class="p-badge">Googlebook OS (Offline PWA)</span>
         <span class="p-badge">100% Offline Ready</span>
         <span class="p-badge">NDI 5/6 Output</span>
+        <span class="p-badge">Built-In Manual &amp; Tour</span>
       </div>
 
       <div class="cover-hero">
@@ -685,14 +725,14 @@ function buildManualHtml({ version, screenshotsDir }) {
   </section>
 
   <!-- ================= TABLE OF CONTENTS & QUICK START ================= -->
-  <section class="chapter-first">
+  <section id="sec-quickstart" class="chapter-first">
     <div class="chapter-kicker">Getting Started</div>
-    <h1>Contents &amp; 5-Minute Sunday Quick Start</h1>
+    <h1>Contents, Interactive Tour &amp; 5-Minute Quick Start</h1>
 
     <div class="toc-grid">
-      <div class="toc-item"><span class="toc-num">1</span><div><span class="toc-title">Installation &amp; Platform Setup</span><span class="toc-desc">Windows, macOS (Gatekeeper fix), and Googlebook OS PWA</span></div></div>
+      <div class="toc-item"><span class="toc-num">1</span><div><span class="toc-title">Installation &amp; Platform Setup</span><span class="toc-desc">Windows (.exe) &amp; macOS (.dmg with Gatekeeper fix)</span></div></div>
       <div class="toc-item"><span class="toc-num">2</span><div><span class="toc-title">Displays, Audio Routing &amp; Settings</span><span class="toc-desc">Cover Display vs Windowed outputs, audio routing &amp; Stage</span></div></div>
-      <div class="toc-item"><span class="toc-num">3</span><div><span class="toc-title">Continuous Event View &amp; Live Displays</span><span class="toc-desc">Full-event cue flow, drag-and-drop, 3 layers &amp; Stage Mirror</span></div></div>
+      <div class="toc-item"><span class="toc-num">3</span><div><span class="toc-title">Event View, Profiles &amp; Live Displays</span><span class="toc-desc">Continuous flow, user profiles, Stage hide/minimise &amp; Tour</span></div></div>
       <div class="toc-item"><span class="toc-num">4</span><div><span class="toc-title">Songs, Reflow &amp; Loop Timers</span><span class="toc-desc">Section tags, arrangements &amp; universal slide/element timers</span></div></div>
       <div class="toc-item"><span class="toc-num">5</span><div><span class="toc-title">Lyric Theme Designer</span><span class="toc-desc">Fonts, sizing, shadows, outlines &amp; readable scrims</span></div></div>
       <div class="toc-item"><span class="toc-num">6</span><div><span class="toc-title">Notice Decks &amp; Visual Editor</span><span class="toc-desc">Canva bulk import, 1920×1080 slide designer &amp; Auto-Loop</span></div></div>
@@ -707,26 +747,26 @@ function buildManualHtml({ version, screenshotsDir }) {
     <div class="callout tip">
       <div class="callout-title">Sunday Morning 5-Minute Quick Start (For Volunteers)</div>
       <ol class="step-list" style="margin-bottom:0">
-        <li><strong>Extend your displays</strong> in Windows/macOS/Googlebook OS so your projector is a separate monitor (not mirrored).</li>
-        <li><strong>Launch DullPresenter</strong> and click <strong>Audience</strong> (and optionally <strong>Stage</strong>) in the top bar. With a target display assigned, outputs immediately cover that display borderlessly (or switch to <em>Windowed</em> in Settings for single-screen testing).</li>
-        <li><strong>Pick today&rsquo;s service</strong> under <strong>Service Order</strong> in the bottom-left sidebar (or click <strong>Import</strong> in the top bar to load a <code>.dullpresenter.zip</code> bundle prepared at home).</li>
+        <li><strong>Extend your displays</strong> in Windows or macOS so your projector is a separate monitor (not mirrored).</li>
+        <li><strong>Launch DullPresenter</strong> (first-time users automatically see an interactive <strong>Click-Through Tutorial</strong> — replayable anytime via the graduation-cap <strong>Tour</strong> button, alongside the built-in <strong>Manual</strong> button in the top bar).</li>
+        <li><strong>Click Audience</strong> (and optionally <strong>Stage</strong>) in the top bar. With a target display assigned, outputs immediately cover that display borderlessly without minimising your Presenter window (or switch to <em>Windowed</em> in Settings for single-screen testing).</li>
         <li><strong>Scroll or click through the Continuous Event View</strong> in the centre workspace — every song, notice deck, presentation, and video flows continuously from top to bottom. Click any slide to send it live.</li>
         <li><strong>Step seamlessly across slides &amp; cues</strong> using <kbd>Space</kbd> or <kbd>→</kbd> / <kbd>←</kbd>. Press <kbd>F2</kbd> to clear lyrics while keeping the motion background flowing, or <kbd>F1</kbd> / <kbd>Esc</kbd> to fade everything to black.</li>
       </ol>
     </div>
 
     <div class="callout">
-      <div class="callout-title">100% Offline-First Design</div>
-      Every song, notice slide, PowerPoint presentation, lyric theme, image, and video you import is stored locally on your machine using IndexedDB and the Origin Private File System (OPFS), alongside bundled self-hosted fonts (<em>Inter</em>, <em>Montserrat</em>, <em>Merriweather</em>, and <em>Oswald</em>). Once installed, DullPresenter requires <strong>zero internet connection</strong> during a church service.
+      <div class="callout-title">100% Offline-First Design &amp; Built-In Help</div>
+      Every song, notice slide, PowerPoint presentation, lyric theme, image, video, and even this complete User Manual is stored locally on your machine using IndexedDB and the Origin Private File System (OPFS), alongside bundled self-hosted fonts (<em>Inter</em>, <em>Montserrat</em>, <em>Merriweather</em>, and <em>Oswald</em>). Once installed, DullPresenter requires <strong>zero internet connection</strong> during a church service.
     </div>
   </section>
 
   <!-- ================= CHAPTER 1: INSTALLATION ================= -->
-  <section class="chapter">
+  <section id="ch-1" class="chapter">
     <div class="chapter-kicker">Chapter 1</div>
     <h1>Installation &amp; First-Time Platform Setup</h1>
     <p>
-      Download the latest official installers for Windows and macOS from the GitHub Releases page:<br />
+      Download the latest official desktop installers for Windows and macOS from the GitHub Releases page:<br />
       <code>https://github.com/samgdulledge-wq/DullPresenter/releases</code>
     </p>
 
@@ -735,7 +775,7 @@ function buildManualHtml({ version, screenshotsDir }) {
         <h3>Windows 10 / 11 (Desktop App)</h3>
         <p>Choose either Windows package from Releases:</p>
         <ul>
-          <li><strong><code>DullPresenter-Setup-${escapeHtml(version)}.exe</code> (Recommended):</strong> Standard Windows installer with Start Menu shortcut and clean in-app auto-updates.</li>
+          <li><strong><code>DullPresenter-Setup-${escapeHtml(version)}.exe</code> (Recommended):</strong> Standard Windows installer with Start Menu shortcut and one-click in-app auto-updates.</li>
           <li><strong><code>DullPresenter-Portable-${escapeHtml(version)}.exe</code>:</strong> Single self-contained executable — run directly from a USB drive or church booth folder with no admin rights required.</li>
         </ul>
         <p style="font-size:8.4pt;color:#475569">
@@ -744,24 +784,17 @@ function buildManualHtml({ version, screenshotsDir }) {
       </div>
 
       <div class="card">
-        <h3>Googlebook OS / Browser (Offline PWA)</h3>
-        <p>DullPresenter runs as an installable offline Progressive Web App in Chrome or Edge:</p>
-        <ol>
-          <li>Open your hosted DullPresenter URL (or local <code>npm run preview</code>) in Google Chrome.</li>
-          <li>Click the <strong>Install App</strong> icon in the right side of the browser address bar and confirm <strong>Install</strong>.</li>
-          <li>DullPresenter pins to your Googlebook shelf / launcher and runs completely offline in its own window with full IndexedDB/OPFS storage.</li>
-        </ol>
+        <h3>macOS 13+ (Apple Silicon &amp; Intel)</h3>
+        <p>Choose the disk image matching your Mac processor (check <strong>Apple Menu → About This Mac</strong>):</p>
+        <ul>
+          <li><strong>Apple Silicon Macs (M1, M2, M3, M4):</strong> download <code>DullPresenter-${escapeHtml(version)}-mac-arm64.dmg</code></li>
+          <li><strong>Older Intel Macs:</strong> download <code>DullPresenter-${escapeHtml(version)}-mac-x64.dmg</code></li>
+        </ul>
+        <p style="font-size:8.4pt;color:#475569">
+          <em>Note:</em> Pre-1.0 releases use <code>0.x</code> numbering as DullPresenter matures toward v1.0.
+        </p>
       </div>
     </div>
-
-    <h2>macOS Installation (Apple Silicon &amp; Intel)</h2>
-    <p>
-      Choose the disk image matching your Mac processor (check <strong>Apple Menu → About This Mac</strong>):
-    </p>
-    <ul>
-      <li><strong>Apple Silicon Macs (M1, M2, M3, M4):</strong> download <code>DullPresenter-${escapeHtml(version)}-mac-arm64.dmg</code></li>
-      <li><strong>Older Intel Macs:</strong> download <code>DullPresenter-${escapeHtml(version)}-mac-x64.dmg</code></li>
-    </ul>
 
     <div class="callout warn">
       <div class="callout-title">Important macOS First-Time Install Step (Clearing Gatekeeper Quarantine)</div>
@@ -783,33 +816,28 @@ function buildManualHtml({ version, screenshotsDir }) {
     <table>
       <thead>
         <tr>
-          <th style="width:22%">Platform</th>
+          <th style="width:24%">Platform</th>
           <th style="width:28%">Recommended Package</th>
-          <th style="width:50%">Key Capabilities</th>
+          <th style="width:48%">Key Capabilities</th>
         </tr>
       </thead>
       <tbody>
         <tr>
           <td><strong>Windows 10 / 11 (x64)</strong></td>
           <td><code>Setup-${escapeHtml(version)}.exe</code> or <code>Portable</code></td>
-          <td>Frameless multi-monitor targeting, automatic video audio unlock, native NDI 5/6 LAN output, in-app GitHub auto-updates.</td>
+          <td>Borderless Cover-Display &amp; Windowed outputs, automatic video audio routing, native NDI 5/6 LAN output, in-app GitHub auto-updates.</td>
         </tr>
         <tr>
           <td><strong>macOS 13+ (arm64 / x64)</strong></td>
           <td><code>mac-arm64.dmg</code> or <code>mac-x64.dmg</code></td>
-          <td>Native macOS menu &amp; Dock support, <code>Cmd</code> shortcuts, frameless multi-monitor output, NDI support (when NDI Tools installed), in-place auto-updates.</td>
-        </tr>
-        <tr>
-          <td><strong>Googlebook OS / Web</strong></td>
-          <td>Installable Chrome PWA</td>
-          <td>Full lyrics, notices, PowerPoint <code>.pptx</code> import, video playback, dual-screen Window Management API, portable <code>.dullpresenter.zip</code> bundles.</td>
+          <td>Native macOS menu &amp; Dock support, <code>Cmd</code> shortcuts, borderless Cover-Display &amp; Windowed outputs, NDI support (with NDI Tools), in-place auto-updates.</td>
         </tr>
       </tbody>
     </table>
   </section>
 
   <!-- ================= CHAPTER 2: DISPLAYS & SETTINGS ================= -->
-  <section class="chapter">
+  <section id="ch-2" class="chapter">
     <div class="chapter-kicker">Chapter 2</div>
     <h1>Connecting Projectors &amp; Multi-Screen Setup</h1>
     <p>
@@ -817,18 +845,14 @@ function buildManualHtml({ version, screenshotsDir }) {
     </p>
 
     <h2>Step 1: Extend Your Operating System Displays</h2>
-    <div class="grid-3">
+    <div class="grid-2">
       <div class="card">
-        <h3>Windows</h3>
-        <p>Press <kbd>Win</kbd>+<kbd>P</kbd> and choose <strong>Extend</strong>. Confirm resolution is set to <strong>1920×1080</strong> (16:9) in <em>Display Settings</em>.</p>
+        <h3>Windows 10 / 11</h3>
+        <p>Press <kbd>Win</kbd>+<kbd>P</kbd> and choose <strong>Extend</strong>. Confirm your projector resolution is set to <strong>1920×1080</strong> (16:9) in <em>Display Settings</em>.</p>
       </div>
       <div class="card">
         <h3>macOS</h3>
         <p>Open <strong>System Settings → Displays</strong>, select the projector, and set <em>Use as</em> to <strong>Extended display</strong> (never Mirror).</p>
-      </div>
-      <div class="card">
-        <h3>Googlebook OS</h3>
-        <p>Open <strong>Settings → Device → Displays</strong> and ensure <strong>Mirror Built-in Display</strong> is turned <strong>OFF</strong>.</p>
       </div>
     </div>
 
@@ -850,13 +874,13 @@ function buildManualHtml({ version, screenshotsDir }) {
     <div class="callout tip" style="margin:7px 0 0 0;padding:7px 11px">
       <div class="callout-title">Auto-Targeting &amp; Windowed Rehearsal</div>
       <p style="margin-bottom:0">
-        On Desktop, <strong>Cover Display</strong> automatically covers your assigned display (or first connected external projector on <em>Auto</em>) without flashing a frame or stealing focus from the Operator Console. Switch to <strong>Windowed</strong> when rehearsing on one screen, or press <kbd>F</kbd> in any output window to toggle fullscreen.
+        On Windows and macOS, <strong>Cover Display</strong> automatically covers your assigned display (or first connected external projector on <em>Auto</em>) without flashing a windowed frame, stealing keyboard focus, or minimising the Presenter window. Switch to <strong>Windowed</strong> when rehearsing on one screen, or press <kbd>F</kbd> in any output window to toggle fullscreen.
       </p>
     </div>
   </section>
 
   <!-- ================= CHAPTER 3: OPERATOR CONSOLE & LIVE OUTPUTS ================= -->
-  <section class="chapter">
+  <section id="ch-3" class="chapter">
     <div class="chapter-kicker">Chapter 3</div>
     <h1>Continuous Event View, Drag-and-Drop &amp; Live Displays</h1>
     <p>
@@ -901,7 +925,7 @@ function buildManualHtml({ version, screenshotsDir }) {
         <ul>
           <li><strong>Audience Output Monitor:</strong> Live 16:9 preview with green <code>LIVE</code> badge when connected.</li>
           <li><strong>Independent Clear Bar:</strong> <em>Clear All</em> (<kbd>F1</kbd>), <em>Slide</em> (<kbd>F2</kbd>), <em>BG</em> (<kbd>F3</kbd>), and <em>Video</em> (<kbd>F4</kbd>).</li>
-          <li><strong>Stage Display Monitor, Timer &amp; Alerts:</strong> Switch between 4 Stage layouts, control timers, and send private stage messages.</li>
+          <li><strong>Stage Display Monitor, Timer &amp; Alerts:</strong> Switch between 4 Stage layouts, control timers, send private stage messages — or click the <strong>Minimise</strong> / <strong>Hide</strong> icons on the Stage header to tuck Stage info away completely.</li>
         </ul>
       </div>
     </div>
@@ -963,10 +987,33 @@ function buildManualHtml({ version, screenshotsDir }) {
         <figcaption><strong>Figure 4 — Stage Display (Main Screen + Next Visual):</strong> Exact live mirror of the main screen on the left, exact next slide on the right, plus clock, timer, and Stage-Only Alert.</figcaption>
       </figure>
     </div>
+
+    <div style="page-break-before: always"></div>
+    <h2>User Profiles, Customisable Presenter View &amp; Interactive Tutorial</h2>
+    <p>
+      Click your <strong>Profile pill</strong> (e.g. <em>Default</em>) in the Top Bar to create individual profiles for each operator on your church team. Every profile stores its own layout (visible panels, dragged divider widths, Control Deck on Right or Left, Stage Display set to <em>Full</em>, <em>Minimised</em>, or <em>Removed</em>, and preferred Event View / Zoom) while keeping <strong>all church songs, notices, PowerPoint decks, services, themes, and media 100% shared across every user</strong>.
+    </p>
+    <p>
+      New volunteers automatically see the <strong>Interactive Click-Through Tutorial</strong> on first launch — and anyone can replay it anytime via the graduation-cap <strong>Tour</strong> button or open this complete guide offline via the <strong>Manual</strong> button in the Top Bar.
+    </p>
+
+    <figure style="margin:8px 0 10px 0">
+      <div class="shot-frame modal-shot">
+        <img src="${shots.profiles}" style="max-height:84mm" alt="User Profiles and Customisable Presenter View Modal" />
+      </div>
+      <figcaption><strong>Figure 5 — User Profiles &amp; Layout Customiser:</strong> Switch profiles, apply quick layout presets, swap Control Deck sides, resize panels, and set Stage Display info to Full, Minimised, or Removed — while all church files remain shared.</figcaption>
+    </figure>
+
+    <figure style="margin:8px 0 0 0">
+      <div class="shot-frame medium">
+        <img src="${shots.tutorial}" style="max-height:84mm" alt="Interactive Click-Through Tutorial highlighting Continuous Event View" />
+      </div>
+      <figcaption><strong>Figure 6 — Interactive Click-Through Tutorial:</strong> Launches automatically for first-time operators (and replayable anytime via the graduation-cap <strong>Tour</strong> button in the Top Bar) to spotlight every key zone step by step.</figcaption>
+    </figure>
   </section>
 
   <!-- ================= CHAPTER 4: SONGS & REFLOW ================= -->
-  <section class="chapter">
+  <section id="ch-4" class="chapter">
     <div class="chapter-kicker">Chapter 4</div>
     <h1>Songs, Reflow Lyrics Editor &amp; Arrangements</h1>
     <p>
@@ -986,7 +1033,7 @@ function buildManualHtml({ version, screenshotsDir }) {
       <div class="shot-frame">
         <img src="${shots.reflow}" alt="Reflow Lyrics and Arrangements Editor" />
       </div>
-      <figcaption><strong>Figure 5 — Reflow Lyrics &amp; Arrangements Mode:</strong> Plain-text lyrics with bracketed section tags on the left automatically flow into colour-coded slide groups and custom song arrangements.</figcaption>
+      <figcaption><strong>Figure 7 — Reflow Lyrics &amp; Arrangements Mode:</strong> Plain-text lyrics with bracketed section tags on the left automatically flow into colour-coded slide groups and custom song arrangements.</figcaption>
     </figure>
 
     <h2>Using Arrangements &amp; Per-Song Defaults</h2>
@@ -997,7 +1044,7 @@ function buildManualHtml({ version, screenshotsDir }) {
   </section>
 
   <!-- ================= CHAPTER 5: THEME DESIGNER ================= -->
-  <section class="chapter">
+  <section id="ch-5" class="chapter">
     <div class="chapter-kicker">Chapter 5</div>
     <h1>Lyric Theme Designer</h1>
     <p>
@@ -1008,7 +1055,7 @@ function buildManualHtml({ version, screenshotsDir }) {
       <div class="shot-frame medium">
         <img src="${shots.themes}" alt="Lyric Theme Designer" />
       </div>
-      <figcaption><strong>Figure 6 — Lyric Theme Designer:</strong> Live 16:9 scaled preview with bundled fonts, alignment, shadow, outline stroke, and backdrop scrim controls.</figcaption>
+      <figcaption><strong>Figure 8 — Lyric Theme Designer:</strong> Live 16:9 scaled preview with bundled fonts, alignment, shadow, outline stroke, and backdrop scrim controls.</figcaption>
     </figure>
 
     <h2>Customising a Theme</h2>
@@ -1038,7 +1085,7 @@ function buildManualHtml({ version, screenshotsDir }) {
   </section>
 
   <!-- ================= CHAPTER 6: NOTICES & VISUAL EDITOR ================= -->
-  <section class="chapter">
+  <section id="ch-6" class="chapter">
     <div class="chapter-kicker">Chapter 6</div>
     <h1>Notice Decks, Visual Slide Editor &amp; Auto-Loop</h1>
     <p>
@@ -1049,7 +1096,7 @@ function buildManualHtml({ version, screenshotsDir }) {
       <div class="shot-frame medium">
         <img src="${shots.notices}" alt="Notice Visual Slide Editor with 1920x1080 canvas and property inspector" />
       </div>
-      <figcaption><strong>Figure 7 — Notices Visual Slide Editor:</strong> WYSIWYG 1920×1080 canvas with drag/resize corner handles, centre snap guides, Undo/Redo, and live element inspector.</figcaption>
+      <figcaption><strong>Figure 9 — Notices Visual Slide Editor:</strong> WYSIWYG 1920×1080 canvas with drag/resize corner handles, centre snap guides, Undo/Redo, and live element inspector.</figcaption>
     </figure>
 
     <h2>Two Ways to Build a Notice Deck</h2>
@@ -1083,11 +1130,11 @@ function buildManualHtml({ version, screenshotsDir }) {
   </section>
 
   <!-- ================= CHAPTER 7: POWERPOINT (.PPTX) IMPORT ================= -->
-  <section class="chapter">
+  <section id="ch-7" class="chapter">
     <div class="chapter-kicker">Chapter 7</div>
     <h1>Importing &amp; Presenting PowerPoint (.pptx) Decks</h1>
     <p>
-      Speakers frequently hand over Microsoft PowerPoint files right before a service. DullPresenter includes a native offline OOXML <code>.pptx</code> importer that works on <strong>Windows, macOS, and Googlebook OS without needing Microsoft PowerPoint installed</strong> — keeping slide layouts, graphics, transitions, click-step animations, and speaker notes consistent.
+      Speakers frequently hand over Microsoft PowerPoint files right before a service. DullPresenter includes a native offline OOXML <code>.pptx</code> importer that works on <strong>Windows and macOS without needing Microsoft PowerPoint installed</strong> — keeping slide layouts, graphics, transitions, click-step animations, and speaker notes consistent.
     </p>
 
     <h2>Step-by-Step: Importing a PowerPoint Presentation</h2>
@@ -1102,7 +1149,7 @@ function buildManualHtml({ version, screenshotsDir }) {
       <div class="shot-frame">
         <img src="${shots.pptx}" alt="Presentations tab with imported PowerPoint deck and live Build Step toolbar" />
       </div>
-      <figcaption><strong>Figure 8 — Presentations View &amp; Live Build Step Bar:</strong> Imported <code>.pptx</code> slides show transition badges (e.g. <em>Push ←</em>, <em>Wipe →</em>), animation step counts (<em>3 builds</em>), speaker notes indicator, and the live <strong>◀ Build 2/3 ▶ Reveal All</strong> transport controls.</figcaption>
+      <figcaption><strong>Figure 10 — Presentations View &amp; Live Build Step Bar:</strong> Imported <code>.pptx</code> slides show transition badges (e.g. <em>Push ←</em>, <em>Wipe →</em>), animation step counts (<em>3 builds</em>), speaker notes indicator, and the live <strong>◀ Build 2/3 ▶ Reveal All</strong> transport controls.</figcaption>
     </figure>
 
     <h2>Presenting Animations, Transitions &amp; Speaker Notes Live</h2>
@@ -1117,7 +1164,7 @@ function buildManualHtml({ version, screenshotsDir }) {
       <div class="shot-frame compact">
         <img src="${shots.stageNotes}" alt="Stage Display showing PowerPoint slide, build step counter, and Speaker Notes" />
       </div>
-      <figcaption><strong>Figure 9 — Stage Display with PowerPoint Speaker Notes:</strong> Displays <code>Slide 1/3 • Step 2/3</code>, the active slide preview, and the speaker&rsquo;s private notes card.</figcaption>
+      <figcaption><strong>Figure 11 — Stage Display with PowerPoint Speaker Notes:</strong> Displays <code>Slide 1/3 • Step 2/3</code>, the active slide preview, and the speaker&rsquo;s private notes card.</figcaption>
     </figure>
 
     <div class="callout">
@@ -1127,7 +1174,7 @@ function buildManualHtml({ version, screenshotsDir }) {
   </section>
 
   <!-- ================= CHAPTER 8: MEDIA BIN & VIDEOS ================= -->
-  <section class="chapter">
+  <section id="ch-8" class="chapter">
     <div class="chapter-kicker">Chapter 8</div>
     <h1>Customisable Media Bin Folders &amp; Foreground Videos</h1>
     <p>
@@ -1164,7 +1211,7 @@ function buildManualHtml({ version, screenshotsDir }) {
   </section>
 
   <!-- ================= CHAPTER 9: NDI NETWORK SCREENS ================= -->
-  <section class="chapter">
+  <section id="ch-9" class="chapter">
     <div class="chapter-kicker">Chapter 9</div>
     <h1>NDI Network Screens (LAN Broadcast &amp; Livestream Key/Fill)</h1>
     <p>
@@ -1175,7 +1222,7 @@ function buildManualHtml({ version, screenshotsDir }) {
       <div class="shot-frame modal-shot">
         <img src="${shots.ndi}" alt="NDI Network Screens configuration modal" />
       </div>
-      <figcaption><strong>Figure 10 — NDI Network Screens Modal:</strong> Shows detected NDI Runtime, live receiver count &amp; frame counter, custom source names, resolution/FPS selectors, and Alpha Key/Fill toggle.</figcaption>
+      <figcaption><strong>Figure 12 — NDI Network Screens Modal:</strong> Shows detected NDI Runtime, live receiver count &amp; frame counter, custom source names, resolution/FPS selectors, and Alpha Key/Fill toggle.</figcaption>
     </figure>
 
     <h2>Setting Up NDI Output</h2>
@@ -1193,11 +1240,11 @@ function buildManualHtml({ version, screenshotsDir }) {
   </section>
 
   <!-- ================= CHAPTER 10: PORTABLE BUNDLES & BACKUPS ================= -->
-  <section class="chapter">
+  <section id="ch-10" class="chapter">
     <div class="chapter-kicker">Chapter 10</div>
     <h1>Portable Service Bundles &amp; Full Library Backups</h1>
     <p>
-      Many church tech volunteers prepare Sunday lyrics, notices, and PowerPoint decks at home on a Mac or Googlebook, then transfer everything to a Windows PC in the sound booth. DullPresenter solves this with single-file <code>.dullpresenter.zip</code> archives.
+      Many church tech volunteers prepare Sunday lyrics, notices, and PowerPoint decks at home on a Mac or Windows laptop, then transfer everything to the main PC or Mac in the sound booth. DullPresenter solves this with single-file <code>.dullpresenter.zip</code> archives.
     </p>
 
     <div class="grid-2">
@@ -1227,7 +1274,7 @@ function buildManualHtml({ version, screenshotsDir }) {
   </section>
 
   <!-- ================= CHAPTER 11: UPDATES, BUG REPORTS & REQUESTS ================= -->
-  <section class="chapter">
+  <section id="ch-11" class="chapter">
     <div class="chapter-kicker">Chapter 11</div>
     <h1>Software Updates, Bug Reports &amp; Feature Requests</h1>
 
@@ -1238,14 +1285,13 @@ function buildManualHtml({ version, screenshotsDir }) {
     <ul>
       <li><strong>Windows:</strong> Automatically matches <code>Setup-.exe</code> (or <code>Portable-.exe</code> if running portable). Click <strong>Download &amp; Install</strong> to stream the update with a live progress bar, then click <strong>Install &amp; Restart Now</strong>.</li>
       <li><strong>macOS:</strong> Automatically matches Apple Silicon (<code>arm64</code>) or Intel (<code>x64</code>). Installed copies in <code>/Applications</code> download the <code>.zip</code>, replace the app in-place, clear Gatekeeper quarantine automatically, and relaunch.</li>
-      <li><strong>Web / Googlebook PWA:</strong> Checks the offline Service Worker cache and prompts to reload when a newer web build is ready.</li>
     </ul>
 
     <figure>
       <div class="shot-frame modal-shot">
         <img src="${shots.updates}" alt="Software Updates modal connected to GitHub Releases" />
       </div>
-      <figcaption><strong>Figure 11 — Software Updates Modal:</strong> Shows your installed version, detected platform, release notes, and one-click GitHub Releases download &amp; install controls.</figcaption>
+      <figcaption><strong>Figure 13 — Software Updates Modal:</strong> Shows your installed version, detected platform, release notes, and one-click GitHub Releases download &amp; install controls.</figcaption>
     </figure>
 
     <div style="page-break-before: always"></div>
@@ -1264,25 +1310,25 @@ function buildManualHtml({ version, screenshotsDir }) {
       <div class="shot-frame modal-shot">
         <img src="${shots.feedback}" alt="Send Bug Report or Feature Request modal with diagnostic bundle options" />
       </div>
-      <figcaption><strong>Figure 12 — Bug Reports &amp; Feature Requests Modal:</strong> Pre-fills GitHub Issues with environment diagnostics and packages logs + optional app data into a downloadable ZIP.</figcaption>
+      <figcaption><strong>Figure 14 — Bug Reports &amp; Feature Requests Modal:</strong> Pre-fills GitHub Issues with environment diagnostics and packages logs + optional app data into a downloadable ZIP.</figcaption>
     </figure>
   </section>
 
   <!-- ================= CHAPTER 12: QUICK JUMP, SHORTCUTS & TROUBLESHOOTING ================= -->
-  <section class="chapter">
+  <section id="ch-12" class="chapter">
     <div class="chapter-kicker">Chapter 12</div>
     <h1>Quick Jump, Keyboard Shortcuts &amp; Troubleshooting</h1>
 
     <h2>Instant Search with Quick Jump (<kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Cmd</kbd>+<kbd>K</kbd>)</h2>
     <p>
-      If the worship leader spontaneously calls for a song that wasn&rsquo;t in the Service Order, press <kbd>Ctrl</kbd>+<kbd>K</kbd> (Windows/Googlebook) or <kbd>Cmd</kbd>+<kbd>K</kbd> (macOS) — or click the magnifying glass in the Top Bar — to jump instantly to any song, notice deck, PowerPoint presentation, or foreground video.
+      If the worship leader spontaneously calls for a song that wasn&rsquo;t in the Service Order, press <kbd>Ctrl</kbd>+<kbd>K</kbd> (Windows) or <kbd>Cmd</kbd>+<kbd>K</kbd> (macOS) — or click the magnifying glass in the Top Bar — to jump instantly to any song, notice deck, PowerPoint presentation, or foreground video.
     </p>
 
     <figure>
       <div class="shot-frame modal-shot">
         <img src="${shots.quickJump}" alt="Quick Jump search overlay" />
       </div>
-      <figcaption><strong>Figure 13 — Quick Jump Overlay:</strong> Type part of any title to search across your entire library without leaving Show Mode.</figcaption>
+      <figcaption><strong>Figure 15 — Quick Jump Overlay:</strong> Type part of any title to search across your entire library without leaving Show Mode.</figcaption>
     </figure>
 
     <h2>Keyboard Shortcuts Reference</h2>
@@ -1352,11 +1398,11 @@ function buildManualHtml({ version, screenshotsDir }) {
         </tr>
         <tr>
           <td><strong>Foreground video plays silently or out of the wrong speakers</strong></td>
-          <td>Open <strong>Settings → Video Audio Output Routing</strong>, select your sound desk / USB interface / HDMI output, and click <strong>Test Sound</strong>. If running in a browser/PWA, click once inside the Audience window if prompted to unlock audio.</td>
+          <td>Open <strong>Settings → Video Audio Output Routing</strong>, select your sound desk / USB interface / HDMI output, and click <strong>Test Sound</strong> to verify sound reaches the mixer.</td>
         </tr>
         <tr>
-          <td><strong>Browser blocks opening Audience / Stage window</strong></td>
-          <td>Click the blocked popup icon in Chrome/Edge&rsquo;s address bar and choose <strong>Always allow pop-ups from this site</strong>, then click Audience or Stage again.</td>
+          <td><strong>Presenter view feels cluttered or Stage Display isn&rsquo;t used</strong></td>
+          <td>Click the <strong>Minimise</strong> or <strong>Hide</strong> icons on the Stage Display header inside the Right Control Deck, or click your <strong>Profile</strong> pill in the Top Bar to pick a preset (such as <em>Clean Projection</em>) or drag panel borders to customise your layout.</td>
         </tr>
         <tr>
           <td><strong>Update check says offline / cannot connect</strong></td>

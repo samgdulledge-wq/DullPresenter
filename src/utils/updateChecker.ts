@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.1.2';
+export const APP_VERSION = '0.2.0';
 export const GITHUB_REPO_SLUG = 'samgdulledge-wq/DullPresenter';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO_SLUG}`;
 export const DEFAULT_UPDATE_FEED_URL = `https://api.github.com/repos/${GITHUB_REPO_SLUG}/releases/latest`;
@@ -8,7 +8,6 @@ export type UpdateCheckStatus =
   | 'checking'
   | 'up-to-date'
   | 'update-available'
-  | 'pwa-update-ready'
   | 'not-configured'
   | 'error';
 
@@ -147,29 +146,6 @@ export async function checkForAppUpdates(feedUrl?: string): Promise<UpdateCheckR
   // Desktop (Electron) uses main-process fetch with zero CORS restrictions
   if (typeof window !== 'undefined' && window.electronAPI?.checkForUpdates) {
     return window.electronAPI.checkForUpdates(effectiveFeedUrl);
-  }
-
-  // Web / PWA: check Service Worker registration first
-  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-    try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg) {
-        await reg.update();
-        if (reg.waiting || reg.installing) {
-          return {
-            status: 'pwa-update-ready',
-            currentVersion: APP_VERSION,
-            latestVersion: null,
-            releaseNotes: 'A new offline web build of DullPresenter has been downloaded.',
-            downloadUrl: null,
-            message: 'A new PWA version is ready — reload to apply the update.',
-            checkedAt,
-          };
-        }
-      }
-    } catch {
-      // Ignore SW check error in dev/offline
-    }
   }
 
   const trimmed = effectiveFeedUrl;

@@ -16,18 +16,25 @@ import {
 import { useRef, useState } from 'react';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { useToastStore } from '../../store/useToastStore';
-import type { PlaylistItemType } from '../../types/models';
+import type { PanelSide, PlaylistItemType } from '../../types/models';
 import {
   DND_MIME,
   getDragJson,
   hasDragType,
+  isInternalAppDrag,
   setDragJson,
   type DragBackgroundPayload,
   type DragLibraryItemPayload,
   type DragPlaylistIndexPayload,
 } from '../../utils/dnd';
+import { getActiveUserProfile } from '../../utils/userProfiles';
 
-export function LeftSidebar() {
+interface LeftSidebarProps {
+  width?: number;
+  side?: PanelSide;
+}
+
+export function LeftSidebar({ width, side = 'left' }: LeftSidebarProps) {
   const songs = useLibraryStore((s) => s.songs);
   const noticeDecks = useLibraryStore((s) => s.noticeDecks);
   const presentations = useLibraryStore((s) => s.presentations);
@@ -36,6 +43,35 @@ export function LeftSidebar() {
   const activePlaylistId = useLibraryStore((s) => s.activePlaylistId);
   const activeMode = useLibraryStore((s) => s.activeMode);
   const selectedItem = useLibraryStore((s) => s.selectedItem);
+  const settings = useLibraryStore((s) => s.settings);
+  const updateActiveProfileLayout = useLibraryStore((s) => s.updateActiveProfileLayout);
+
+  const asideRef = useRef<HTMLElement | null>(null);
+  const activeProfile = getActiveUserProfile(settings);
+  const [liveSplitPct, setLiveSplitPct] = useState<number | null>(null);
+  const splitPct = liveSplitPct ?? activeProfile.layout.librarySplitPercent;
+
+  const startSplitResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const asideEl = asideRef.current;
+    if (!asideEl) return;
+    const rect = asideEl.getBoundingClientRect();
+    let latestPct = splitPct;
+
+    const onMove = (ev: PointerEvent) => {
+      const pct = Math.max(24, Math.min(76, Math.round(((ev.clientY - rect.top) / rect.height) * 100)));
+      latestPct = pct;
+      setLiveSplitPct(pct);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setLiveSplitPct(null);
+      void updateActiveProfileLayout({ librarySplitPercent: latestPct });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   const setActivePlaylistId = useLibraryStore((s) => s.setActivePlaylistId);
   const setSelectedItem = useLibraryStore((s) => s.setSelectedItem);
@@ -185,7 +221,7 @@ export function LeftSidebar() {
     }
 
     // 4. Dropped external OS files (.pptx or foreground videos) directly into Service Order
-    if (e.dataTransfer.files.length > 0) {
+    if (!isInternalAppDrag(e.dataTransfer) && e.dataTransfer.files.length > 0) {
       const files = Array.from(e.dataTransfer.files);
       const pptxFiles = files.filter((f) => /\.pptx$/i.test(f.name));
       const videoFiles = files.filter((f) => f.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(f.name));
@@ -267,9 +303,19 @@ export function LeftSidebar() {
   };
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950 select-none lg:w-72">
+    <aside
+      ref={asideRef}
+      style={width ? { width } : undefined}
+      className={`flex h-full shrink-0 flex-col bg-zinc-950 select-none ${
+        side === 'right' ? 'border-l border-zinc-800' : 'border-r border-zinc-800'
+      } ${width ? '' : 'w-64 lg:w-72'}`}
+    >
       {/* TOP HALF: Library */}
-      <div className="flex min-h-0 flex-1 flex-col border-b border-zinc-800">
+      <div
+        data-tour="library-panel"
+        style={{ height: `${splitPct}%` }}
+        className="flex min-h-0 shrink-0 flex-col"
+      >
         <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
             Library
@@ -664,8 +710,15 @@ export function LeftSidebar() {
         </div>
       </div>
 
+      {/* Draggable Split Divider between Library & Service Order */}
+      <div
+        onPointerDown={startSplitResize}
+        className="h-1.5 shrink-0 cursor-row-resize border-y border-zinc-800 bg-zinc-900/70 transition hover:bg-amber-500/40"
+        title="Drag to resize Library & Service Order split (saved to active User Profile)"
+      />
+
       {/* BOTTOM HALF: Active Service Order (Full Drag & Drop Target) */}
-      <div className="flex min-h-0 flex-[1.15] flex-col">
+      <div data-tour="service-order" className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-400">
             <ListMusic className="h-3.5 w-3.5" />

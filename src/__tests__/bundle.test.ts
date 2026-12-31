@@ -30,7 +30,7 @@ describe('portable service bundle (.dullpresenter.zip)', () => {
     expect(mediaCount).toBe(1);
     expect(blob.size).toBeGreaterThan(100);
 
-    // Wipe database completely (simulating moving to a brand new church booth PC / Googlebook)
+    // Wipe database completely (simulating moving to a brand new church booth PC or Mac)
     await db.songs.clear();
     await db.noticeDecks.clear();
     await db.playlists.clear();

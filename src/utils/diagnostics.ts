@@ -91,7 +91,7 @@ export function installGlobalErrorCapture(): void {
 export interface SystemDiagnosticsSummary {
   capturedAt: string;
   appVersion: string;
-  runtime: 'Electron Desktop' | 'Web / PWA';
+  runtime: 'Electron Desktop' | 'Web Browser';
   platform: string;
   arch: string;
   electronVersion?: string;
@@ -161,7 +161,7 @@ export async function collectSystemDiagnostics(): Promise<SystemDiagnosticsSumma
   return {
     capturedAt: new Date().toISOString(),
     appVersion,
-    runtime: desktop ? 'Electron Desktop' : 'Web / PWA',
+    runtime: desktop ? 'Electron Desktop' : 'Web Browser',
     platform,
     arch,
     electronVersion,

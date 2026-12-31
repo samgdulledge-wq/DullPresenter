@@ -465,6 +465,37 @@ export interface NdiStatusSnapshot {
 
 export type OutputWindowMode = 'cover-display' | 'windowed';
 
+export type StagePanelVisibility = 'full' | 'minimised' | 'hidden';
+export type SlideZoomLevel = 'sm' | 'md' | 'lg';
+export type PanelSide = 'left' | 'right';
+export type ProfileAvatarColor = 'amber' | 'sky' | 'emerald' | 'violet' | 'rose';
+
+export interface PresenterLayoutConfig {
+  showLeftSidebar: boolean;
+  leftSidebarWidth: number; // px (220..420)
+  librarySplitPercent: number; // % height for Library vs Service Order (28..74)
+  showMediaBin: boolean;
+  mediaBinCollapsed: boolean;
+  mediaBinHeight: number; // px for thumbnail strip (104..260)
+  showRightDeck: boolean;
+  rightDeckWidth: number; // px (260..440)
+  controlDeckSide: PanelSide; // 'right' (default) or 'left'
+  stagePanelMode: StagePanelVisibility; // 'full' | 'minimised' | 'hidden'
+  showStageTimer: boolean;
+  showStageAlert: boolean;
+  eventViewMode: 'continuous' | 'focused';
+  slideZoom: SlideZoomLevel;
+}
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  avatarColor: ProfileAvatarColor;
+  layout: PresenterLayoutConfig;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface AppSettings {
   id: 'app-settings';
   transitionMs: number;
@@ -479,6 +510,9 @@ export interface AppSettings {
   updateFeedUrl?: string;
   ndiAudienceConfig?: NdiChannelConfig;
   ndiStageConfig?: NdiChannelConfig;
+  userProfiles?: UserProfile[];
+  activeProfileId?: string;
+  tutorialCompleted?: boolean;
 }
 
 export interface FlattenedSongSlide {

@@ -19,9 +19,10 @@ import { useLibraryStore } from '../../store/useLibraryStore';
 import { useLiveStore } from '../../store/useLiveStore';
 import { useToastStore } from '../../store/useToastStore';
 import type { MediaAsset, MediaFolder, MediaFolderAccent, MediaFolderRole } from '../../types/models';
-import { DND_MIME, setDragJson } from '../../utils/dnd';
+import { DND_MIME, isInternalAppDrag, setDragJson } from '../../utils/dnd';
 import { formatDuration } from '../../utils/hash';
 import { PRESET_BACKGROUNDS } from '../../utils/seedData';
+import { getActiveUserProfile } from '../../utils/userProfiles';
 
 const ACCENT_STYLES: Record<
   MediaFolderAccent,
@@ -60,6 +61,8 @@ export function MediaBin() {
   const mediaAssets = useLibraryStore((s) => s.mediaAssets);
   const mediaFolders = useLibraryStore((s) => s.mediaFolders);
   const activePlaylistId = useLibraryStore((s) => s.activePlaylistId);
+  const settings = useLibraryStore((s) => s.settings);
+  const updateActiveProfileLayout = useLibraryStore((s) => s.updateActiveProfileLayout);
   const uploadMediaFiles = useLibraryStore((s) => s.uploadMediaFiles);
   const deleteMediaAsset = useLibraryStore((s) => s.deleteMediaAsset);
   const moveMediaAssetToFolder = useLibraryStore((s) => s.moveMediaAssetToFolder);
@@ -75,7 +78,34 @@ export function MediaBin() {
 
   const pushToast = useToastStore((s) => s.push);
 
-  const [collapsed, setCollapsed] = useState(false);
+  const activeProfile = getActiveUserProfile(settings);
+  const collapsed = activeProfile.layout.mediaBinCollapsed;
+  const setCollapsed = (next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved = typeof next === 'function' ? next(collapsed) : next;
+    void updateActiveProfileLayout({ mediaBinCollapsed: resolved });
+  };
+  const [liveHeight, setLiveHeight] = useState<number | null>(null);
+  const stripHeight = liveHeight ?? activeProfile.layout.mediaBinHeight;
+
+  const startHeightResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const origH = stripHeight;
+    let latestH = origH;
+    const onMove = (ev: PointerEvent) => {
+      const nextH = Math.max(96, Math.min(280, Math.round(origH + (startY - ev.clientY))));
+      latestH = nextH;
+      setLiveHeight(nextH);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setLiveHeight(null);
+      void updateActiveProfileLayout({ mediaBinHeight: latestH, mediaBinCollapsed: false });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
   const [activeFolderId, setActiveFolderId] = useState<string>(
     mediaFolders[0]?.id ?? 'folder_lyric_backgrounds',
   );
@@ -92,6 +122,7 @@ export function MediaBin() {
   const [movingAssetId, setMovingAssetId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const internalDragActiveRef = useRef(false);
 
   // Keep activeFolderId valid if folders change
   useEffect(() => {
@@ -168,24 +199,40 @@ export function MediaBin() {
 
   return (
     <section
-      className={`shrink-0 border-t border-zinc-800 bg-zinc-950 transition-all select-none ${
+      data-tour="media-bin"
+      className={`shrink-0 bg-zinc-950 transition-all select-none ${
         dragOver ? 'ring-2 ring-inset ring-amber-400' : ''
       }`}
       onDragOver={(e) => {
-        e.preventDefault();
+        if (internalDragActiveRef.current || isInternalAppDrag(e.dataTransfer)) {
+          return;
+        }
         if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault();
           setDragOver(true);
         }
       }}
       onDragLeave={() => setDragOver(false)}
       onDrop={(e) => {
-        e.preventDefault();
         setDragOver(false);
+        // Never treat an internal drag dropped back inside the Media Bin as an OS file upload
+        if (internalDragActiveRef.current || isInternalAppDrag(e.dataTransfer)) {
+          internalDragActiveRef.current = false;
+          return;
+        }
+        e.preventDefault();
         if (e.dataTransfer.files.length > 0) {
           void handleFiles(e.dataTransfer.files);
         }
       }}
     >
+      {/* Top Resize Handle */}
+      <div
+        onPointerDown={startHeightResize}
+        className="h-1.5 cursor-row-resize border-t border-zinc-800 bg-zinc-900/60 transition hover:bg-amber-500/45"
+        title="Drag to resize Media Bin height (saved to active User Profile)"
+      />
+
       {/* Header Bar with Customisable Folder Tabs */}
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-1.5 border-b border-zinc-900 px-3 py-1">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
@@ -259,9 +306,16 @@ export function MediaBin() {
                     setRenameDraft(folder.name);
                   }}
                   onDragOver={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setDragTargetFolderId(folder.id);
+                    const isMediaDrag = e.dataTransfer.types.includes(DND_MIME.MEDIA_ID);
+                    const isOsFileDrag =
+                      !internalDragActiveRef.current &&
+                      !isInternalAppDrag(e.dataTransfer) &&
+                      e.dataTransfer.types.includes('Files');
+                    if (isMediaDrag || isOsFileDrag) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDragTargetFolderId(folder.id);
+                    }
                   }}
                   onDragLeave={() => setDragTargetFolderId(null)}
                   onDrop={(e) => {
@@ -269,10 +323,21 @@ export function MediaBin() {
                     e.stopPropagation();
                     setDragTargetFolderId(null);
                     setDragOver(false);
-                    const draggedAssetId = e.dataTransfer.getData('text/dp-media-id');
+                    const draggedAssetId = e.dataTransfer.getData(DND_MIME.MEDIA_ID);
                     if (draggedAssetId) {
+                      internalDragActiveRef.current = false;
+                      const existingAsset = mediaAssets.find((a) => a.id === draggedAssetId);
+                      // Dropping into the SAME folder is a no-op (never copies or duplicates!)
+                      if (!existingAsset || assetBelongsToFolder(existingAsset, folder)) {
+                        return;
+                      }
                       void moveMediaAssetToFolder(draggedAssetId, folder.id);
                       pushToast(`Moved media to "${folder.name}"`, 'success', 2000);
+                      return;
+                    }
+                    // Ignore any other internal app drags dropped onto a folder tab
+                    if (internalDragActiveRef.current || isInternalAppDrag(e.dataTransfer)) {
+                      internalDragActiveRef.current = false;
                       return;
                     }
                     if (e.dataTransfer.files.length > 0) {
@@ -425,7 +490,10 @@ export function MediaBin() {
 
       {/* Media Thumbnails Strip */}
       {!collapsed && activeFolder && (
-        <div className="flex h-32 items-center gap-2.5 overflow-x-auto px-3 py-2.5">
+        <div
+          style={{ height: stripHeight }}
+          className="flex items-center gap-2.5 overflow-x-auto px-3 py-2.5"
+        >
           {/* Built-in Animated Gradient Presets inside folders with includePresets (e.g., Lyric Backgrounds) */}
           {activeFolder.includePresets &&
             PRESET_BACKGROUNDS.map((preset) => {
@@ -436,11 +504,15 @@ export function MediaBin() {
                   type="button"
                   draggable
                   onDragStart={(e) => {
+                    internalDragActiveRef.current = true;
                     setDragJson(e.dataTransfer, DND_MIME.BACKGROUND, {
                       backgroundId: preset.id,
                       label: preset.name,
                     });
                     e.dataTransfer.effectAllowed = 'copy';
+                  }}
+                  onDragEnd={() => {
+                    internalDragActiveRef.current = false;
                   }}
                   onClick={() => triggerBackground(preset.id, mediaAssets)}
                   className={`group relative flex h-24 w-40 shrink-0 cursor-grab flex-col justify-end overflow-hidden rounded-lg border text-left transition active:cursor-grabbing ${
@@ -501,6 +573,7 @@ export function MediaBin() {
                 key={asset.id}
                 draggable
                 onDragStart={(e) => {
+                  internalDragActiveRef.current = true;
                   e.dataTransfer.setData(DND_MIME.MEDIA_ID, asset.id);
                   if (isForeground) {
                     setDragJson(e.dataTransfer, DND_MIME.LIBRARY_ITEM, {
@@ -515,6 +588,9 @@ export function MediaBin() {
                     });
                   }
                   e.dataTransfer.effectAllowed = 'copyMove';
+                }}
+                onDragEnd={() => {
+                  internalDragActiveRef.current = false;
                 }}
                 onClick={() => {
                   if (isForeground) {
@@ -533,7 +609,8 @@ export function MediaBin() {
                   <img
                     src={asset.thumbnailDataUrl}
                     alt={asset.name}
-                    className="absolute inset-0 h-full w-full object-cover"
+                    draggable={false}
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                   />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center text-zinc-600">

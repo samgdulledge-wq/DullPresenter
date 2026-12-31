@@ -28,17 +28,12 @@ const MIME_TYPES = {
   '.mjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
+  '.pdf': 'application/pdf',
 };
 
 let staticServer = null;
@@ -81,24 +76,6 @@ function startStaticServer() {
     const server = http.createServer((req, res) => {
       const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
       let relPath = decodeURIComponent(reqUrl.pathname);
-
-      // Never run a PWA Service Worker inside Electron desktop app (files are already local in app.asar;
-      // a cached SW would serve stale UI after desktop app updates/rebuilds).
-      if (relPath === '/registerSW.js') {
-        res.writeHead(200, {
-          'Content-Type': 'application/javascript; charset=utf-8',
-          'Cache-Control': 'no-store',
-        });
-        res.end(
-          `if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())); }\n`,
-        );
-        return;
-      }
-      if (relPath === '/sw.js') {
-        res.writeHead(404, { 'Cache-Control': 'no-store' });
-        res.end('');
-        return;
-      }
 
       if (relPath === '/' || relPath === '/audience' || relPath === '/stage') {
         relPath = '/index.html';
@@ -385,10 +362,29 @@ const outputWindowMeta = {
   stage: null,
 };
 
+function ensureMainWindowVisible(shouldFocus = true) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  if (!mainWindow.isVisible()) {
+    mainWindow.show();
+  }
+  if (shouldFocus) {
+    mainWindow.focus();
+  }
+}
+
 function openOutputWindow(target, preferredLabel, outputMode = 'cover-display') {
   const mode = outputMode === 'windowed' ? 'windowed' : 'cover-display';
   const displays = listDisplays();
-  const externalDisplays = displays.filter((d) => !d.isPrimary);
+  const mainDisplay =
+    mainWindow && !mainWindow.isDestroyed()
+      ? screen.getDisplayMatching(mainWindow.getBounds())
+      : screen.getPrimaryDisplay();
+  const externalDisplays = displays.filter((d) =>
+    mainDisplay ? d.nativeId !== mainDisplay.id : !d.isPrimary,
+  );
 
   let chosen = preferredLabel ? displays.find((d) => d.label === preferredLabel) : null;
   if (!chosen && mode === 'cover-display') {
@@ -396,10 +392,15 @@ function openOutputWindow(target, preferredLabel, outputMode = 'cover-display') 
       chosen = externalDisplays[0];
     } else if (target === 'stage' && externalDisplays[1]) {
       chosen = externalDisplays[1];
+    } else if (target === 'stage' && externalDisplays[0]) {
+      chosen = externalDisplays[0];
     }
   }
 
   const coverDisplay = mode === 'cover-display' && Boolean(chosen);
+  const isSameDisplayAsMain = Boolean(
+    chosen && mainDisplay && chosen.nativeId === mainDisplay.id,
+  );
 
   const existing = outputWindows[target];
   const prevMeta = outputWindowMeta[target];
@@ -418,16 +419,22 @@ function openOutputWindow(target, preferredLabel, outputMode = 'cover-display') 
           height: chosen.height,
         });
         existing.showInactive();
+        if (!isSameDisplayAsMain) {
+          ensureMainWindowVisible(true);
+        }
       } else {
+        existing.show();
         existing.focus();
+        ensureMainWindowVisible(false);
       }
       return { opened: true, reused: true, fullscreen: coverDisplay, mode };
     }
 
-    // Output mode or target display changed -> cleanly recreate window with zero flicker
+    // Output mode or target display changed -> cleanly recreate window without disturbing mainWindow
     outputWindows[target] = null;
     outputWindowMeta[target] = null;
     existing.destroy();
+    ensureMainWindowVisible(false);
   }
 
   const fallbackW = target === 'audience' ? 1280 : 1024;
@@ -436,12 +443,18 @@ function openOutputWindow(target, preferredLabel, outputMode = 'cover-display') 
   const winX = coverDisplay
     ? chosen.left
     : targetForWindowed
-      ? Math.round(targetForWindowed.availLeft + Math.max(24, (targetForWindowed.availWidth - fallbackW) / 2))
+      ? Math.round(
+          targetForWindowed.availLeft +
+            Math.max(24, (targetForWindowed.availWidth - fallbackW) / 2),
+        )
       : undefined;
   const winY = coverDisplay
     ? chosen.top
     : targetForWindowed
-      ? Math.round(targetForWindowed.availTop + Math.max(24, (targetForWindowed.availHeight - fallbackH) / 2))
+      ? Math.round(
+          targetForWindowed.availTop +
+            Math.max(24, (targetForWindowed.availHeight - fallbackH) / 2),
+        )
       : undefined;
 
   const winOptions = {
@@ -456,7 +469,8 @@ function openOutputWindow(target, preferredLabel, outputMode = 'cover-display') 
     movable: !coverDisplay,
     minimizable: !coverDisplay,
     maximizable: !coverDisplay,
-    fullscreenable: true,
+    // Keep fullscreenable=false while covering a display so macOS Spaces never steals or minimises the Presenter window
+    fullscreenable: !coverDisplay,
     enableLargerThanScreen: coverDisplay,
     x: winX,
     y: winY,
@@ -482,14 +496,22 @@ function openOutputWindow(target, preferredLabel, outputMode = 'cover-display') 
         width: chosen.width,
         height: chosen.height,
       });
-      win.setAlwaysOnTop(true, 'screen-saver');
-      if (process.platform === 'darwin') {
-        win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      // NOTE: Never call win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }) on macOS —
+      // it triggers Electron's TransformProcessType, which hides/minimises mainWindow and the Dock.
+      // Using 'screen-saver' level on a separate display cleanly covers its menu bar/taskbar without hiding Presenter.
+      if (!isSameDisplayAsMain) {
+        win.setAlwaysOnTop(true, 'screen-saver');
       }
       // Show covering the entire target display immediately without stealing Operator keyboard focus
       win.showInactive();
+      if (!isSameDisplayAsMain) {
+        ensureMainWindowVisible(true);
+        setTimeout(() => ensureMainWindowVisible(true), 60);
+      }
     } else {
       win.show();
+      // Keep Presenter visible (never minimise it behind/away on macOS or Windows)
+      ensureMainWindowVisible(false);
     }
   });
 
@@ -500,6 +522,7 @@ function openOutputWindow(target, preferredLabel, outputMode = 'cover-display') 
       outputWindows[target] = null;
       outputWindowMeta[target] = null;
     }
+    ensureMainWindowVisible(false);
   });
 
   outputWindows[target] = win;
@@ -536,11 +559,8 @@ if (!gotLock) {
       Menu.setApplicationMenu(null);
     }
 
-    // Purge any stale Service Worker / HTTP caches from prior builds while keeping IndexedDB & OPFS media intact
+    // Clear stale HTTP cache while keeping IndexedDB & OPFS church library media intact
     try {
-      await session.defaultSession.clearStorageData({
-        storages: ['serviceworkers', 'cachestorage'],
-      });
       await session.defaultSession.clearCache();
     } catch {
       // Ignore cleanup errors
@@ -584,6 +604,20 @@ if (!gotLock) {
     ipcMain.handle('dp:toggle-fullscreen', (event) => {
       const win = BrowserWindow.fromWebContents(event.sender);
       if (!win) return false;
+      const targetKey =
+        outputWindows.audience === win
+          ? 'audience'
+          : outputWindows.stage === win
+            ? 'stage'
+            : null;
+      if (targetKey && outputWindowMeta[targetKey]?.coverDisplay) {
+        // Switching out of Cover Display via F key -> switch to Windowed mode on that display
+        openOutputWindow(targetKey, undefined, 'windowed');
+        return false;
+      }
+      if (!win.isFullScreenable()) {
+        win.setFullScreenable(true);
+      }
       const next = !win.isFullScreen();
       win.setFullScreen(next);
       return next;

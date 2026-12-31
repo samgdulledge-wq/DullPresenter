@@ -26,10 +26,10 @@ Every feature, bug fix, UI change, and desktop integration must support **both W
 After completing any code change:
 
 1. **Verify Tests & Build:** Run `npm test` and `npm run build` and ensure both pass with zero errors.
-2. **Bump Version (for user-facing changes):** Increment the semantic version in **both** `package.json` (`"version"`) and `src/utils/updateChecker.ts` (`APP_VERSION`) so the built-in Updates checker detects the new release.
-3. **Update the Illustrated PDF User Manual (`docs/DullPresenter-User-Manual.pdf`):** Whenever releasing a new version or adding/changing user-facing screens, buttons, settings, shortcuts, or workflows:
+2. **Bump Version (for user-facing changes):** Increment the pre-1.0 semantic version (`0.x.y`, moving to `1.0.0` only when explicitly requested) in **both** `package.json` (`"version"`) and `src/utils/updateChecker.ts` (`APP_VERSION`) so the built-in Updates checker detects the new release.
+3. **Update the Illustrated PDF & In-App User Manual (`docs/DullPresenter-User-Manual.pdf` + `public/manual/`):** Whenever releasing a new version or adding/changing user-facing screens, buttons, settings, shortcuts, or workflows:
    - Review and update `scripts/manual-content.cjs` (and `scripts/manual-electron-worker.cjs` / `scripts/manual-preload.cjs` if new screens, modals, or UI flows were added).
-   - Regenerate the live screenshots and PDF manual by running `npm run build` followed by `npm run docs:manual`.
+   - Regenerate the live screenshots, PDF manual, and built-in in-app manual by running `npm run build` followed by `npm run docs:manual`, then run `npm run build` once more if needed so `dist/manual/` matches.
    - Visually inspect the generated `docs/DullPresenter-User-Manual.pdf` pages to verify every screenshot, caption, version badge, and page break looks clean before committing.
 4. **Local Desktop Build (optional local check):** If the user wants the local `release/` executable refreshed immediately on the current machine, run `npm run dist:win` (on Windows) or `npm run dist:mac` (on macOS). Keep `release/` in `.gitignore` so >100 MB binaries never break `git push`.
 5. **Commit & Push to Trigger Cross-Platform Installables:** Commit the changes (including the updated `docs/DullPresenter-User-Manual.pdf`) to Git and push to `origin/main` (`git push origin main`). Pushing to `main` automatically runs GitHub Actions on `windows-latest` and `macos-15` to compile and publish:

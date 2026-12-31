@@ -43,6 +43,7 @@ import {
   DND_MIME,
   getDragJson,
   hasDragType,
+  isInternalAppDrag,
   setDragJson,
   type DragBackgroundPayload,
   type DragLibraryItemPayload,
@@ -53,6 +54,7 @@ import { formatDuration } from '../../utils/hash';
 import { getSlideMaxBuildStep } from '../../utils/pptxImporter';
 import { SECTION_COLORS } from '../../utils/reflowParser';
 import { PRESET_BACKGROUNDS } from '../../utils/seedData';
+import { getActiveUserProfile } from '../../utils/userProfiles';
 import { NoticeSlideView } from '../stage/SlideContent';
 import { VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from '../stage/StageRenderer';
 
@@ -394,9 +396,15 @@ export function SlideGrid() {
   const pptxInputRef = useRef<HTMLInputElement | null>(null);
   const sectionRefs = useRef<Map<string, HTMLElement>>(new Map());
 
+  const settings = useLibraryStore((s) => s.settings);
+  const updateActiveProfileLayout = useLibraryStore((s) => s.updateActiveProfileLayout);
+  const activeProfile = getActiveUserProfile(settings);
+  const zoom = activeProfile.layout.slideZoom;
+  const setZoom = (lvl: SlideZoomLevel) => {
+    void updateActiveProfileLayout({ slideZoom: lvl });
+  };
   const [loopProgress, setLoopProgress] = useState(0);
   const [editingTimerSlideKey, setEditingTimerSlideKey] = useState<string | null>(null);
-  const [zoom, setZoom] = useState<SlideZoomLevel>('md');
   const [collapsedCues, setCollapsedCues] = useState<Record<string, boolean>>({});
   const [bgDropTargetId, setBgDropTargetId] = useState<string | null>(null);
   const [slideDropKey, setSlideDropKey] = useState<string | null>(null);
@@ -477,7 +485,7 @@ export function SlideGrid() {
       return;
     }
 
-    if (e.dataTransfer.files.length > 0) {
+    if (!isInternalAppDrag(e.dataTransfer) && e.dataTransfer.files.length > 0) {
       const pptxFiles = Array.from(e.dataTransfer.files).filter((f) => /\.pptx$/i.test(f.name));
       if (pptxFiles.length > 0) {
         try {
@@ -918,7 +926,7 @@ export function SlideGrid() {
           }
         }}
         onDrop={(e) => {
-          if (e.dataTransfer.files.length > 0) {
+          if (!isInternalAppDrag(e.dataTransfer) && e.dataTransfer.files.length > 0) {
             const imgs = Array.from(e.dataTransfer.files).filter((f) =>
               f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(f.name),
             );
@@ -1740,7 +1748,7 @@ export function SlideGrid() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-900/40">
+    <div data-tour="event-view" className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-900/40">
       {sharedInputs}
 
       {/* Top Event Toolbar (ProPresenter-inspired continuous event bar in DullPresenter style) */}
@@ -1799,7 +1807,10 @@ export function SlideGrid() {
             <div className="flex items-center rounded-md border border-zinc-800 bg-zinc-900 p-0.5 text-[10px]">
               <button
                 type="button"
-                onClick={() => setEventViewMode('continuous')}
+                onClick={() => {
+                  setEventViewMode('continuous');
+                  void updateActiveProfileLayout({ eventViewMode: 'continuous' });
+                }}
                 className={`rounded px-2 py-0.5 font-semibold transition ${
                   eventViewMode === 'continuous'
                     ? 'bg-zinc-800 text-amber-300'
@@ -1811,7 +1822,10 @@ export function SlideGrid() {
               </button>
               <button
                 type="button"
-                onClick={() => setEventViewMode('focused')}
+                onClick={() => {
+                  setEventViewMode('focused');
+                  void updateActiveProfileLayout({ eventViewMode: 'focused' });
+                }}
                 className={`rounded px-2 py-0.5 font-semibold transition ${
                   eventViewMode === 'focused'
                     ? 'bg-zinc-800 text-amber-300'

@@ -15,14 +15,26 @@ import type {
   PlaylistItem,
   PlaylistItemType,
   PresentationDeck,
+  PresenterLayoutConfig,
+  ProfileAvatarColor,
   ServicePlaylist,
   Song,
+  UserProfile,
   VideoEndAction,
 } from '../types/models';
 import { createId } from '../utils/hash';
 import { importPowerPointFile, type PptxImportResult } from '../utils/pptxImporter';
 import { parseReflowLyrics } from '../utils/reflowParser';
 import { DEFAULT_APP_SETTINGS, DEFAULT_MEDIA_FOLDERS, DEFAULT_THEMES } from '../utils/seedData';
+import {
+  clampLayoutConfig,
+  createUserProfileObject,
+  DEFAULT_LAYOUT_CONFIG,
+  getActiveUserProfile,
+  getNormalizedProfiles,
+  LAYOUT_PRESETS,
+  type LayoutPresetId,
+} from '../utils/userProfiles';
 
 export type OperatorMode = 'show' | 'reflow' | 'notice-edit' | 'themes';
 export type EventViewMode = 'continuous' | 'focused';
@@ -125,8 +137,25 @@ interface LibraryStore {
   updateMediaFolder: (folderId: string, patch: Partial<MediaFolder>) => Promise<void>;
   deleteMediaFolder: (folderId: string) => Promise<void>;
 
-  // Settings
+  // Settings & User Profiles (Customisable Presenter View Layouts — shared church library!)
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  switchUserProfile: (profileId: string) => Promise<void>;
+  createUserProfile: (
+    name: string,
+    presetId?: LayoutPresetId,
+    avatarColor?: ProfileAvatarColor,
+  ) => Promise<UserProfile>;
+  duplicateUserProfile: (profileId: string, newName?: string) => Promise<UserProfile | null>;
+  renameUserProfile: (
+    profileId: string,
+    name: string,
+    avatarColor?: ProfileAvatarColor,
+  ) => Promise<void>;
+  deleteUserProfile: (profileId: string) => Promise<void>;
+  updateActiveProfileLayout: (patch: Partial<PresenterLayoutConfig>) => Promise<void>;
+  applyLayoutPresetToActiveProfile: (presetId: LayoutPresetId) => Promise<void>;
+  resetActiveProfileLayout: () => Promise<void>;
+  setTutorialCompleted: (completed: boolean) => Promise<void>;
 }
 
 export const useLibraryStore = create<LibraryStore>((set, get) => ({
@@ -182,7 +211,17 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         db.settings.get('app-settings'),
       ]);
 
-    set({
+    const rawSettings = settings ?? DEFAULT_APP_SETTINGS;
+    const normalizedProfiles = getNormalizedProfiles(rawSettings);
+    const activeProfile =
+      normalizedProfiles.find((p) => p.id === rawSettings.activeProfileId) ?? normalizedProfiles[0];
+    const hydratedSettings: AppSettings = {
+      ...rawSettings,
+      userProfiles: normalizedProfiles,
+      activeProfileId: activeProfile.id,
+    };
+
+    set((prev) => ({
       songs,
       noticeDecks,
       presentations,
@@ -190,8 +229,9 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       themes: themes.length > 0 ? themes : DEFAULT_THEMES,
       mediaAssets,
       mediaFolders: mediaFolders.length > 0 ? mediaFolders : DEFAULT_MEDIA_FOLDERS,
-      settings: settings ?? DEFAULT_APP_SETTINGS,
-    });
+      settings: hydratedSettings,
+      eventViewMode: prev.ready ? prev.eventViewMode : activeProfile.layout.eventViewMode,
+    }));
   },
 
   setActiveMode: (mode) => set({ activeMode: mode }),
@@ -735,5 +775,113 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     const updated: AppSettings = { ...get().settings, ...patch, id: 'app-settings' };
     await db.settings.put(updated);
     set({ settings: updated });
+  },
+
+  switchUserProfile: async (profileId) => {
+    const profiles = getNormalizedProfiles(get().settings);
+    const target = profiles.find((p) => p.id === profileId);
+    if (!target) return;
+    await get().updateSettings({
+      userProfiles: profiles,
+      activeProfileId: target.id,
+    });
+    set({ eventViewMode: target.layout.eventViewMode });
+  },
+
+  createUserProfile: async (name, presetId = 'standard', avatarColor = 'sky') => {
+    const profiles = getNormalizedProfiles(get().settings);
+    const created = createUserProfileObject(name, presetId, avatarColor);
+    const nextProfiles = [...profiles, created];
+    await get().updateSettings({
+      userProfiles: nextProfiles,
+      activeProfileId: created.id,
+    });
+    set({ eventViewMode: created.layout.eventViewMode });
+    return created;
+  },
+
+  duplicateUserProfile: async (profileId, newName) => {
+    const profiles = getNormalizedProfiles(get().settings);
+    const source = profiles.find((p) => p.id === profileId);
+    if (!source) return null;
+    const now = Date.now();
+    const copy: UserProfile = {
+      id: createId('profile'),
+      name: (newName ?? `${source.name} Copy`).trim() || `${source.name} Copy`,
+      avatarColor: source.avatarColor,
+      layout: clampLayoutConfig({ ...source.layout }),
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nextProfiles = [...profiles, copy];
+    await get().updateSettings({
+      userProfiles: nextProfiles,
+      activeProfileId: copy.id,
+    });
+    set({ eventViewMode: copy.layout.eventViewMode });
+    return copy;
+  },
+
+  renameUserProfile: async (profileId, name, avatarColor) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const profiles = getNormalizedProfiles(get().settings);
+    const nextProfiles = profiles.map((p) =>
+      p.id === profileId
+        ? {
+            ...p,
+            name: trimmed,
+            avatarColor: avatarColor ?? p.avatarColor,
+            updatedAt: Date.now(),
+          }
+        : p,
+    );
+    await get().updateSettings({ userProfiles: nextProfiles });
+  },
+
+  deleteUserProfile: async (profileId) => {
+    const profiles = getNormalizedProfiles(get().settings);
+    if (profiles.length <= 1) return;
+    const remaining = profiles.filter((p) => p.id !== profileId);
+    const nextActive =
+      get().settings.activeProfileId === profileId
+        ? remaining[0].id
+        : (get().settings.activeProfileId ?? remaining[0].id);
+    await get().updateSettings({
+      userProfiles: remaining,
+      activeProfileId: nextActive,
+    });
+    const activeProfile = remaining.find((p) => p.id === nextActive) ?? remaining[0];
+    set({ eventViewMode: activeProfile.layout.eventViewMode });
+  },
+
+  updateActiveProfileLayout: async (patch) => {
+    const profiles = getNormalizedProfiles(get().settings);
+    const active = getActiveUserProfile(get().settings);
+    const nextLayout = clampLayoutConfig({ ...active.layout, ...patch });
+    const nextProfiles = profiles.map((p) =>
+      p.id === active.id ? { ...p, layout: nextLayout, updatedAt: Date.now() } : p,
+    );
+    await get().updateSettings({
+      userProfiles: nextProfiles,
+      activeProfileId: active.id,
+    });
+    if (patch.eventViewMode) {
+      set({ eventViewMode: nextLayout.eventViewMode });
+    }
+  },
+
+  applyLayoutPresetToActiveProfile: async (presetId) => {
+    const preset = LAYOUT_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    await get().updateActiveProfileLayout({ ...preset.layout });
+  },
+
+  resetActiveProfileLayout: async () => {
+    await get().updateActiveProfileLayout({ ...DEFAULT_LAYOUT_CONFIG });
+  },
+
+  setTutorialCompleted: async (completed) => {
+    await get().updateSettings({ tutorialCompleted: completed });
   },
 }));

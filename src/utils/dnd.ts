@@ -53,3 +53,16 @@ export function getDragJson<T>(dt: DataTransfer, mime: string): T | null {
 export function hasDragType(dt: DataTransfer, mime: string): boolean {
   return Array.from(dt.types || []).includes(mime);
 }
+
+const INTERNAL_MIME_LIST: string[] = Object.values(DND_MIME);
+
+/**
+ * Returns true when a drag-and-drop operation originated from inside DullPresenter
+ * (Media Bin card, Library item, Service Order row, Slide card, Reflow chip, etc.),
+ * so OS file-import drop handlers never accidentally duplicate internal thumbnails.
+ */
+export function isInternalAppDrag(dt: DataTransfer | null | undefined): boolean {
+  if (!dt) return false;
+  const types = Array.from(dt.types || []);
+  return INTERNAL_MIME_LIST.some((mime) => types.includes(mime));
+}

@@ -13,6 +13,9 @@ const DIST_DIR = path.join(ROOT, 'dist');
 const SCREENSHOTS_DIR = path.join(ROOT, 'docs', 'manual', 'screenshots');
 const MANUAL_HTML_PATH = path.join(ROOT, 'docs', 'manual', 'manual.html');
 const MANUAL_PDF_PATH = path.join(ROOT, 'docs', 'DullPresenter-User-Manual.pdf');
+const PUBLIC_MANUAL_DIR = path.join(ROOT, 'public', 'manual');
+const PUBLIC_MANUAL_HTML_PATH = path.join(PUBLIC_MANUAL_DIR, 'manual.html');
+const PUBLIC_MANUAL_PDF_PATH = path.join(PUBLIC_MANUAL_DIR, 'DullPresenter-User-Manual.pdf');
 
 // Isolate Electron userData so screenshot capture never touches a real user's church library
 const tempProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'dp-manual-profile-'));
@@ -30,27 +33,13 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
-  '.webmanifest': 'application/manifest+json',
+  '.pdf': 'application/pdf',
 };
 
 function startStaticServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       const urlPath = (req.url || '/').split('?')[0];
-      if (urlPath === '/registerSW.js') {
-        res.writeHead(200, {
-          'Content-Type': 'application/javascript; charset=utf-8',
-          'Cache-Control': 'no-store',
-        });
-        res.end('/* SW disabled in manual capture */');
-        return;
-      }
-      if (urlPath === '/sw.js') {
-        res.writeHead(404, { 'Cache-Control': 'no-store' });
-        res.end();
-        return;
-      }
-
       const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
       let filePath = path.resolve(DIST_DIR, rel);
       if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
@@ -389,7 +378,7 @@ async function run() {
   try {
     console.log(`Serving built DullPresenter on ${baseUrl}`);
 
-    const operatorWin = await createCaptureWindow(`${baseUrl}/`, 1280, 800);
+    const operatorWin = await createCaptureWindow(`${baseUrl}/?skipTutorial=1`, 1280, 800);
     const audienceWin = await createCaptureWindow(`${baseUrl}/?view=audience`, 1280, 720);
     const stageWin = await createCaptureWindow(`${baseUrl}/?view=stage`, 1280, 720);
 
@@ -599,19 +588,55 @@ async function run() {
     await clickButtonByTitle(operatorWin, 'Quick Jump');
     await sleep(500);
     await captureModalToFile(operatorWin, '13-quick-jump.png');
+    await operatorWin.webContents.executeJavaScript(`(() => {
+      const backdrop = document.querySelector('.fixed.inset-0');
+      if (backdrop) backdrop.click();
+    })()`);
+    await sleep(350);
+
+    // 11. User Profiles & Customisable Presenter View Modal screenshot
+    await clickButtonByTitle(operatorWin, 'Active Profile:');
+    await sleep(600);
+    await captureModalToFile(operatorWin, '15-profiles-layout.png');
+    await operatorWin.webContents.executeJavaScript(`(() => {
+      const backdrop = document.querySelector('.fixed.inset-0');
+      if (backdrop) backdrop.click();
+    })()`);
+    await sleep(350);
+
+    // 12. Interactive Click-Through Tutorial screenshot (return to full Continuous Event View first!)
+    await clickButtonByText(operatorWin, 'Back to Event:');
+    await sleep(450);
+    await clickButtonByTitle(operatorWin, 'Start Interactive Click-Through Tutorial');
+    await sleep(450);
+    await clickButtonByText(operatorWin, 'Start Tour');
+    await sleep(300);
+    await clickButtonByText(operatorWin, 'Next');
+    await sleep(300);
+    await clickButtonByText(operatorWin, 'Next');
+    await sleep(550);
+    await captureToFile(operatorWin, '14-tutorial.png');
 
     operatorWin.close();
     audienceWin.close();
     stageWin.close();
 
-    // Build HTML manual and render to PDF via Chromium printToPDF
+    // Build HTML manual (PDF print version + screen-friendly in-app version) and render PDF via Chromium
     console.log('Generating manual HTML and rendering PDF...');
     const html = buildManualHtml({
       version: pkg.version,
       screenshotsDir: SCREENSHOTS_DIR,
+      screenMode: false,
+    });
+    const screenHtml = buildManualHtml({
+      version: pkg.version,
+      screenshotsDir: SCREENSHOTS_DIR,
+      screenMode: true,
     });
     await fsp.mkdir(path.dirname(MANUAL_HTML_PATH), { recursive: true });
+    await fsp.mkdir(PUBLIC_MANUAL_DIR, { recursive: true });
     await fsp.writeFile(MANUAL_HTML_PATH, html, 'utf8');
+    await fsp.writeFile(PUBLIC_MANUAL_HTML_PATH, screenHtml, 'utf8');
 
     const pdfWin = new BrowserWindow({
       width: 1100,
@@ -639,10 +664,11 @@ async function run() {
     });
 
     await fsp.writeFile(MANUAL_PDF_PATH, pdfData);
+    await fsp.writeFile(PUBLIC_MANUAL_PDF_PATH, pdfData);
     pdfWin.close();
 
     const sizeMb = (pdfData.byteLength / (1024 * 1024)).toFixed(2);
-    console.log(`Successfully generated ${MANUAL_PDF_PATH} (${sizeMb} MB)`);
+    console.log(`Successfully generated ${MANUAL_PDF_PATH} & in-app manual (${sizeMb} MB)`);
   } finally {
     server.close();
     await fsp.rm(tempProfile, { recursive: true, force: true }).catch(() => {});

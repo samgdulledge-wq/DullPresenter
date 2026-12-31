@@ -96,7 +96,7 @@ describe('updateChecker semver & release manifest parsing', () => {
     expect(parsed.releasePageUrl).toBe(ghRelease.html_url);
   });
 
-  it('extracts macOS .dmg asset URL in browser/PWA manifest parsing', () => {
+  it('extracts macOS .dmg asset URL in release manifest parsing', () => {
     const ghRelease = {
       tag_name: 'v1.2.0',
       body: 'Cross-platform Windows and macOS build.',

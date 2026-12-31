@@ -166,7 +166,7 @@ export function DisplaySettingsModal({ open, onClose }: DisplaySettingsModalProp
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2 font-semibold text-zinc-200">
                 <Monitor className="h-4 w-4 text-amber-400" />
-                <span>Multi-Screen Placement (Windows / macOS / Googlebook OS)</span>
+                <span>Multi-Screen Placement (Windows &amp; macOS)</span>
               </div>
               <button
                 type="button"

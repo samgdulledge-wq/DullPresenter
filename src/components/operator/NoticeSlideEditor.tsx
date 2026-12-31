@@ -28,6 +28,7 @@ import type {
   SlideElement,
   TextSlideElement,
 } from '../../types/models';
+import { isInternalAppDrag } from '../../utils/dnd';
 import { createId } from '../../utils/hash';
 import { PRESET_BACKGROUNDS } from '../../utils/seedData';
 import { useMediaUrl } from '../stage/MediaAssetView';
@@ -598,7 +599,7 @@ export function NoticeSlideEditor() {
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
-              if (e.dataTransfer.files.length > 0) {
+              if (!isInternalAppDrag(e.dataTransfer) && e.dataTransfer.files.length > 0) {
                 const imgs = Array.from(e.dataTransfer.files).filter((f) =>
                   f.type.startsWith('image/'),
                 );

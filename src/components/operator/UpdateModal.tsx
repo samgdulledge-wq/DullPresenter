@@ -36,7 +36,7 @@ interface UpdateModalProps {
 
 function formatPlatformBadge(info: DesktopPlatformInfo | null): string {
   if (!info) {
-    return isDesktopApp() ? 'Desktop App' : 'Web / Offline PWA';
+    return isDesktopApp() ? 'Desktop App' : 'Browser Preview';
   }
   const osLabel =
     info.platform === 'darwin'
@@ -236,7 +236,7 @@ export function UpdateModal({
           ) : result ? (
             <div
               className={`rounded-xl border p-4 ${
-                result.status === 'update-available' || result.status === 'pwa-update-ready'
+                result.status === 'update-available'
                   ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100'
                   : result.status === 'up-to-date'
                     ? 'border-sky-500/35 bg-sky-500/10 text-sky-100'
@@ -246,7 +246,7 @@ export function UpdateModal({
               }`}
             >
               <div className="flex items-start gap-2.5">
-                {result.status === 'update-available' || result.status === 'pwa-update-ready' ? (
+                {result.status === 'update-available' ? (
                   <ArrowUpCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                 ) : result.status === 'up-to-date' ? (
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
@@ -345,17 +345,6 @@ export function UpdateModal({
                           Download v{result.latestVersion}
                         </button>
                       )}
-
-                    {result.status === 'pwa-update-ready' && (
-                      <button
-                        type="button"
-                        onClick={() => window.location.reload()}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-zinc-950 hover:bg-emerald-400"
-                      >
-                        <RotateCw className="h-3.5 w-3.5" />
-                        Reload to Update
-                      </button>
-                    )}
 
                     <button
                       type="button"

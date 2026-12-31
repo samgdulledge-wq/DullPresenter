@@ -155,6 +155,7 @@ jobs:
       id-token: write
     env:
       GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      ACTIONS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REUSE_RUN_ID: ${{ inputs.reuse_run_id }}
     steps:
       - name: Checkout repository
@@ -189,18 +190,27 @@ jobs:
 
       - name: Create or publish GitHub Release (Immutable-Release safe)
         run: |
+          # Strip any accidental whitespace/newlines from RELEASE_TOKEN secret
+          export GH_TOKEN="$(printf '%s' "${GH_TOKEN}" | tr -d '\r\n\t ')"
+
           VERSION=$(node -p "require('./package.json').version")
           TAG="v${VERSION}"
 
           TARGET_SHA="${GITHUB_SHA}"
           if [ -n "${REUSE_RUN_ID}" ]; then
-            RUN_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${REUSE_RUN_ID}" --jq '.head_sha' 2>/dev/null || true)
-            if [ -n "${RUN_SHA}" ]; then
+            RUN_SHA=$(GH_TOKEN="${ACTIONS_TOKEN}" gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${REUSE_RUN_ID}" --jq '.head_sha' 2>/dev/null || true)
+            if [[ "${RUN_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
               TARGET_SHA="${RUN_SHA}"
             fi
           fi
           SHORT_SHA=$(echo "${TARGET_SHA}" | cut -c1-7)
           echo "Publishing ${TAG} targeting commit ${SHORT_SHA}..."
+
+          # Verify token authentication upfront before touching tags or releases
+          if ! gh api "repos/${GITHUB_REPOSITORY}" >/dev/null; then
+            echo "ERROR: GH_TOKEN authentication failed (HTTP 401/403). Check your RELEASE_TOKEN secret in Settings -> Secrets and variables -> Actions (make sure the full token was copied cleanly without extra text)."
+            exit 1
+          fi
 
           cat <<EOF > release-notes.md
           Automated Windows (\`.exe\`) and macOS (\`.dmg\` / \`.zip\` for Apple Silicon \`arm64\` & Intel \`x64\`) installers built from commit \`${SHORT_SHA}\`.
@@ -219,8 +229,10 @@ jobs:
           # Remove any leftover draft release for this tag from an interrupted prior attempt
           DRAFT_IDS=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" --jq ".[] | select(.draft == true and .tag_name == \"${TAG}\") | .id" 2>/dev/null || true)
           for did in ${DRAFT_IDS}; do
-            echo "Cleaning up leftover draft release id=${did} for ${TAG}..."
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${did}" || true
+            if [[ "${did}" =~ ^[0-9]+$ ]]; then
+              echo "Cleaning up leftover draft release id=${did} for ${TAG}..."
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${did}" || true
+            fi
           done
 
           # Check if a published release already exists for this tag
@@ -299,7 +311,9 @@ jobs:
             # Clean up any partial draft before retrying
             PARTIAL_IDS=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" --jq ".[] | select(.draft == true and .tag_name == \"${TAG}\") | .id" 2>/dev/null || true)
             for pid in ${PARTIAL_IDS}; do
-              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${pid}" || true
+              if [[ "${pid}" =~ ^[0-9]+$ ]]; then
+                gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${pid}" || true
+              fi
             done
             if [ "$attempt" -lt 3 ]; then
               wait_secs=$((attempt * 10))
